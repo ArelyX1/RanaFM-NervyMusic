@@ -1,0 +1,8 @@
+{
+  "name": "CustomSimple",
+  "type": "CustomModule",
+  "version": "1.0.0",
+  "description": "Custom module simple con parametro integer",
+  "author": "midilink",
+  "main": "CustomModule.js"
+}
