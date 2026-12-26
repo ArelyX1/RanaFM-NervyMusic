@@ -1,54 +1,49 @@
 #!/usr/bin/env python3
+"""Compatibilidad: delega en el paquete ar3lyxl (capacidad `relay`).
+
+Misma interfaz que el script original (INICIAR_PC_B.sh la sigue usando):
+    recv_midi_udp.py <puerto_udp> <puerto_midi_destino>
+
+Corre con la python3 de sistema (solo necesita mido + rtmidi), sin venv.
+"""
 import sys
-import socket
-import mido
-import time
+from pathlib import Path
 
-if len(sys.argv) < 3:
-    print("Uso: recv_midi_udp_v3.py <puerto_udp> <puerto_midi_destino>")
-    sys.exit(1)
+# El paquete vive en <repo>/src; permite correr sin instalar (python3 de sistema)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-listen_port = int(sys.argv[1])
-dst = sys.argv[2]
+from ar3lyxl.relay import RelayOptions, build_relay  # noqa: E402
+from ar3lyxl.relay.adapters.mido_sink import MidiOpenError  # noqa: E402
 
-sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-try:
-    sock.bind(('0.0.0.0', listen_port))
-except OSError as e:
-    print(f"ERR_BIND: {e}")
-    sys.exit(1)
 
-sock.settimeout(1.0)
+def main() -> int:
+    if len(sys.argv) < 3:
+        print("Uso: recv_midi_udp.py <puerto_udp> <puerto_midi_destino>")
+        return 1
+    try:
+        listen_port = int(sys.argv[1])
+    except ValueError:
+        print(f"ERR_BIND: puerto UDP no valido: {sys.argv[1]}")
+        return 1
 
-try:
-    out = mido.open_output(dst)
-except Exception as e:
-    print(f"ERR_OUT: {e}")
-    sys.exit(1)
+    options = RelayOptions(listen_port=listen_port, midi_port=sys.argv[2])
+    try:
+        service = build_relay(options)
+    except OSError as e:
+        print(f"ERR_BIND: {e}", flush=True)
+        return 1
+    except MidiOpenError as e:
+        print(f"ERR_OUT: {e}", flush=True)
+        return 1
 
-print(f"LISTENING UDP :{listen_port} -> {dst}", flush=True)
-count = 0
-try:
-    while True:
-        try:
-            data, addr = sock.recvfrom(4096)
-            if not data:
-                continue
-            try:
-                msg = mido.Message.from_bytes(data)
-                out.send(msg)
-                count += 1
-                print(f"[{count}] <- {msg.type} from {addr[0]}", flush=True)
-                if count % 20 == 0:
-                    # limpiar logs viejos visualmente truncando archivo
-                    pass
-            except Exception as e:
-                print(f"ERR_PARSE len={len(data)}: {e}", flush=True)
-        except socket.timeout:
-            continue
-except KeyboardInterrupt:
-    pass
-finally:
-    out.close()
-    sock.close()
+    try:
+        service.run()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        service.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

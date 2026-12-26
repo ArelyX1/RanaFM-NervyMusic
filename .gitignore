@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+
+# Entornos locales (el propio .venv ya se auto-ignora, por si acaso)
+python/.venv/
+
+# Logs/rotaciones de prueba
+*.log.1

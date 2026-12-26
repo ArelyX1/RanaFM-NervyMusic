@@ -12,7 +12,9 @@ pub struct LinkAdapter {
     last_beat_stamp: Arc<Mutex<u64>>,
     base_interval: Arc<Mutex<f64>>,
     last_bpm: Arc<Mutex<f64>>,
+    last_logged_bpm: Arc<Mutex<f64>>,
     pending_hi: Arc<Mutex<u8>>,
+    beat_count: Arc<Mutex<u64>>,
 }
 
 impl LinkAdapter {
@@ -23,6 +25,13 @@ impl LinkAdapter {
 
         info!("Enabling Link");
         link.enable(true);
+
+        // Start/stop sync: el transporte (play/stop de Mixxx) viaja por la
+        // sesion Link hacia PC2 y cualquier otro peer (Ableton, etc).
+        link.enable_start_stop_sync(true);
+        link.set_start_stop_callback(|playing| {
+            debug!(playing, "Link transport updated");
+        });
 
         link.set_num_peers_callback(move |peers| {
             info!(peers, "Link updated");
@@ -35,18 +44,34 @@ impl LinkAdapter {
             last_beat_stamp: Arc::new(Mutex::new(0)),
             base_interval: Arc::new(Mutex::new(0.0)),
             last_bpm: Arc::new(Mutex::new(0.0)),
+            last_logged_bpm: Arc::new(Mutex::new(0.0)),
             pending_hi: Arc::new(Mutex::new(0)),
+            beat_count: Arc::new(Mutex::new(0)),
         }
     }
 
     /// Handles an incoming MIDI event in raw form.
-    pub fn handle_raw_event(&mut self, stamp: u64, raw: &[u8]) -> Result<()> {
+    ///
+    /// (`&self`: el adaptador se comparte entre el callback de entrada, el
+    /// hilo de control UDP y el generador de reloj; todo su estado vive
+    /// detras de `Arc<Mutex<..>>`.)
+    pub fn handle_raw_event(&self, stamp: u64, raw: &[u8]) -> Result<()> {
+        // SysEx: tag por funcion para poder filtrar el log (`logs show a mtc`).
+        // MTC fullframe: F0 7F 7F 01 01 hh mn ss fr F7.
+        if raw.first() == Some(&0xF0) {
+            let mtc = raw.len() >= 10
+                && raw[1] == 0x7F
+                && raw[2] == 0x7F
+                && raw[3] == 0x01
+                && raw[4] == 0x01;
+            debug!(len = raw.len(), funcion = if mtc { "mtc" } else { "sysex" }, "SysEx");
+        }
         let event = LiveEvent::parse(raw).context("Could not parse MIDI event")?;
         self.handle_event(stamp, event)
     }
 
     /// Handles an incoming MIDI event.
-    pub fn handle_event(&mut self, stamp: u64, event: LiveEvent) -> Result<()> {
+    pub fn handle_event(&self, stamp: u64, event: LiveEvent) -> Result<()> {
         trace!(?event, "Handling");
         match event {
             LiveEvent::Midi { channel: _, message: MidiMessage::NoteOn { key, vel } } => {
@@ -56,7 +81,7 @@ impl LinkAdapter {
                 if self.follow {
                     if key.as_int() == 0x32 && vel == 100 {
                         let bpm = {
-                            let mut link = self.link.lock().unwrap();
+                            let link = self.link.lock().unwrap();
                             let mut state = self.state.lock().unwrap();
                             link.capture_audio_session_state(&mut state);
                             let t = state.tempo();
@@ -66,9 +91,9 @@ impl LinkAdapter {
                         let mut last_bpm = self.last_bpm.lock().unwrap();
                         if (bpm - *last_bpm).abs() > 0.3 {
                             *last_bpm = bpm;
-                            info!(bpm = format!("{:.1}", bpm), "Setting BPM");
+                            info!(bpm = format!("{:.1}", bpm), funcion = "bpm", "Setting BPM");
                         }
-                        info!(stamp = %stamp, "Setting beat");
+                        debug!(stamp = %stamp, funcion = "beat", "Setting beat");
                     }
                     return Ok(());
                 }
@@ -76,14 +101,21 @@ impl LinkAdapter {
                     // Beat
                     0x32 if vel == 100 => {
                         // Mixxx does not expose a concept of bars, therefore
-                        // we'll just use a quantum of 1 (i.e. a single beat).
+                        // we keep our own beat counter and force it with a
+                        // quantum of 4 (4 beats per bar) so Link peers get a
+                        // real bar/beat position instead of a constant reset.
                         // See https://ableton.github.io/link for details.
                         // We 'rudely' force the beat to unidirectionally bridge
                         // the Mixxx clock into the Link session. This also
                         // implies that only a single MIDIlink instance should
                         // run per session.
-                        let beat = 0.0;
-                        let quantum = 1.0;
+                        let quantum = 4.0;
+                        let beat = {
+                            let mut cnt = self.beat_count.lock().unwrap();
+                            let b = *cnt as f64;
+                            *cnt += 1;
+                            b
+                        };
                         let mut new_bpm: Option<f64> = None;
                         {
                             let mut last_guard = self.last_beat_stamp.lock().unwrap();
@@ -121,10 +153,10 @@ impl LinkAdapter {
                             *last_guard = stamp;
                         }
                         if let Some(bpm) = new_bpm {
-                            info!(bpm = format!("{:.1}", bpm), src = "beat", "Setting BPM");
+                            self.log_bpm(bpm, "beat");
                             self.update_state(|state| state.set_tempo(bpm, stamp as i64));
                         }
-                        info!(stamp = %stamp, "Setting beat");
+                        debug!(stamp = %stamp, funcion = "beat", "Setting beat");
                         self.update_state(|state| state.force_beat_at_time(beat, stamp, quantum));
                     },
                     // BPM
@@ -133,13 +165,9 @@ impl LinkAdapter {
                         if vel_val < 127.0 {
                             // Mixxx envia BPM-50; solo exacto si no satura
                             let bpm = vel_val + 50.0;
-                            info!(bpm = %bpm, "Setting BPM");
-                            {
-                                let mut base_guard = self.base_interval.lock().unwrap();
-                                *base_guard = 60_000_000.0 / bpm; // base exacta authoritative
-                                let mut last_bpm = self.last_bpm.lock().unwrap();
-                                *last_bpm = bpm;
-                            }
+                            *self.base_interval.lock().unwrap() = 60_000_000.0 / bpm; // base exacta authoritative
+                            *self.last_bpm.lock().unwrap() = bpm;
+                            self.log_bpm(bpm, "midi");
                             self.update_state(|state| state.set_tempo(bpm, stamp as i64));
                         }
                         // vel == 127: saturado (BPM > 177), se usa el calculo por beats
@@ -154,13 +182,54 @@ impl LinkAdapter {
                         let x_raw = ((hi as u16) << 5) | (vel.as_int() as u16);
                         let bpm = x_raw as f64 / 10.0;
                         if bpm > 10.0 && bpm < 500.0 {
-                            info!(bpm = format!("{:.1}", bpm), src = "exact", "Setting BPM");
-                            *self.base_interval.lock().unwrap() = 60_000_000.0 / bpm;
                             *self.last_bpm.lock().unwrap() = bpm;
+                            *self.base_interval.lock().unwrap() = 60_000_000.0 / bpm;
+                            self.log_bpm(bpm, "exact");
                             self.update_state(|state| state.set_tempo(bpm, stamp as i64));
                         }
                     },
-                    _ => debug!(?event, "Ignoring MIDI note event"),
+                    // Transport play/stop (nota 0x38 del mapping Mixxx): actualiza
+                    // el transporte de la sesion Link (start/stop sync). El hilo del
+                    // reloj lo convierte en MIDI Start (0xFA) / Stop (0xFC) local y
+                    // el estado viaja a PC2 y a los demas peers por Link.
+                    0x38 => {
+                        let playing = vel.as_int() > 0;
+                        info!(playing, funcion = "play", "Transport set (MIDI in)");
+                        self.update_state(|state| state.set_is_playing(playing, stamp));
+                    },
+                    // Deck activo (nota 0x30 del mapping: vel = 100 + deck).
+                    // midilink no lo consume, lo reenvia por UDP; se loguea
+                    // para poder seguir los cambios de deck en el log.
+                    0x30 => {
+                        let deck = vel.as_int().saturating_sub(100);
+                        info!(deck, funcion = "deck", "Deck change");
+                    },
+                    // Notas: VU (0x40-0x6C) y notas musicales. Van a DEBUG
+                    // (pueden ir a decenas de Hz; /tmp es tmpfs = RAM).
+                    _ => {
+                        let k = key.as_int();
+                        if (0x40..=0x6C).contains(&k) {
+                            debug!(key = k, vel = vel.as_int(), funcion = "vu", "VU");
+                        } else {
+                            debug!(key = k, vel = vel.as_int(), funcion = "note", "Nota");
+                        }
+                    },
+                }
+            },
+            // Control change (CC): solo se observa (reenvio automatico).
+            LiveEvent::Midi { channel: _, message: MidiMessage::Controller { controller, value } } => {
+                debug!(
+                    controller = controller.as_int(),
+                    value = value.as_int(),
+                    funcion = "cc",
+                    "CC"
+                );
+            },
+            // Stop por note-off (por si el emisor no usa note-on con vel 0)
+            LiveEvent::Midi { channel: _, message: MidiMessage::NoteOff { key, .. } } => {
+                if key.as_int() == 0x38 && !self.follow {
+                    info!(playing = false, funcion = "play", "Transport set (MIDI in)");
+                    self.update_state(|state| state.set_is_playing(false, stamp));
                 }
             },
             _ => debug!(?event, "Ignoring MIDI event"),
@@ -169,21 +238,51 @@ impl LinkAdapter {
         Ok(())
     }
 
+    /// Loguea el BPM solo cuando cambia de forma apreciable; el resto va a DEBUG
+    /// para no llenar /tmp (tmpfs = RAM) en sesiones de muchas horas.
+    fn log_bpm(&self, bpm: f64, src: &str) {
+        let mut last = self.last_logged_bpm.lock().unwrap();
+        if (*last - bpm).abs() > 0.3 {
+            *last = bpm;
+            info!(bpm = format!("{:.1}", bpm), src, funcion = "bpm", "Setting BPM");
+        } else {
+            debug!(bpm = format!("{:.1}", bpm), src, funcion = "bpm", "Setting BPM");
+        }
+    }
+
     fn update_state(&self, action: impl FnOnce(&mut SessionState)) {
-        let mut link = self.link.lock().unwrap();
+        let link = self.link.lock().unwrap();
         let mut state = self.state.lock().unwrap();
         link.capture_audio_session_state(&mut state);
         action(&mut state);
         link.commit_audio_session_state(&mut state);
     }
 
+    /// Beat manual (fuente manual): avanza la posicion de compas en Link
+    /// (quantum 4) SIN recalcular el tempo, a diferencia del beat que llega
+    /// de Mixxx, que estima el BPM por el intervalo entre beats.
+    ///
+    /// Lo usan el comando `BEAT` del puerto de control y el auto-beat del
+    /// generador de reloj cuando la fuente es manual.
+    pub fn manual_beat_tick(&self, stamp: u64) {
+        let quantum = 4.0;
+        let beat = {
+            let mut cnt = self.beat_count.lock().unwrap();
+            let b = *cnt as f64;
+            *cnt += 1;
+            b
+        };
+        debug!(beat, funcion = "beat", "Manual beat");
+        self.update_state(|state| state.force_beat_at_time(beat, stamp, quantum));
+    }
+
     /// BPM manual (UDP ctl / SETTEMPO): escribe el tempo en la sesion Link sin tocar beats.
     pub fn set_manual_tempo(&self, bpm: f64) -> bool {
         if !(10.0..500.0).contains(&bpm) {
-            warn!(bpm = %bpm, "Tempo fuera de rango (10-500)");
+            warn!(bpm = %bpm, funcion = "bpm", "Tempo fuera de rango (10-500)");
             return false;
         }
-        info!(bpm = format!("{:.1}", bpm), src = "manual", "Setting BPM");
+        info!(bpm = format!("{:.1}", bpm), src = "manual", funcion = "bpm", "Setting BPM");
         *self.base_interval.lock().unwrap() = 60_000_000.0 / bpm;
         *self.last_bpm.lock().unwrap() = bpm;
         self.update_state(|state| state.set_tempo(bpm, 1));

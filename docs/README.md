@@ -1,0 +1,36 @@
+# Docs — uso de AR3LYXL
+
+Un archivo por cosa: cómo usarlo y qué genera.
+
+| Archivo | Cosa |
+|---|---|
+| [mapping-mixxx.md](mapping-mixxx.md) | El mapping `MIDI for light` de Mixxx (qué mensajes emite) |
+| [midilink.md](midilink.md) | El binario Rust `midilink` (maestro y follower) |
+| [mensajes.md](mensajes.md) | Qué MIDI viaja por el puente y qué se filtra |
+| [source.md](source.md) | **Fuente de señales**: toggle Mixxx ↔ manual + emisión manual |
+| [relay.md](relay.md) | Relay UDP → MIDI (`ar3lyxl relay` y el shim) |
+| [set-tempo.md](set-tempo.md) | BPM manual (`ar3lyxl set-tempo`) |
+| [servicios.md](servicios.md) | Arrancar/detener pc1 y pc2 |
+| [logs.md](logs.md) | Ver, filtrar por función, seguir, limpiar y rotar los logs |
+| [deploy.md](deploy.md) | Copiar el repo a PC2 |
+| [diagnostico.md](diagnostico.md) | `status` y `doctor` |
+| [scripts-legados.md](scripts-legados.md) | Equivalencia script ↔ comando CLI |
+| [variables.md](variables.md) | Variables de entorno `AR3LYXL_*` |
+
+## Flujo mínimo (los 3 comandos del día a día)
+
+```bash
+python/.venv/bin/ar3lyxl services start pc1   # PC1: maestro
+python/.venv/bin/ar3lyxl services start pc2   # PC2: follower
+python/.venv/bin/ar3lyxl status               # ver que está corriendo
+```
+
+## Sin Mixxx: fuente manual (toggle)
+
+```bash
+python/.venv/bin/ar3lyxl source manual            # Mixxx off, todo manual
+python/.venv/bin/ar3lyxl source note 69 100       # emitir señales a mano
+python/.venv/bin/ar3lyxl source mixxx             # volver a Mixxx
+```
+
+Detalle (lista de funciones, API, reglas): [source.md](source.md).

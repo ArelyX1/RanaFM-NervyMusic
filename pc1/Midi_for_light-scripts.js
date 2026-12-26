@@ -84,6 +84,7 @@ midi_for_light.init = function(id) { // called when the MIDI device is opened & 
         {id: 3, priority: 0.0, playing: false}
     ];
     midi_for_light.vu_meter_timer = undefined;
+    midi_for_light.transport_playing = false; // estado ultimo enviado como transporte (nota 0x38)
 
     engine.makeConnection("[Master]", "crossfader", midi_for_light.calculateDeckPriority);
 
@@ -105,6 +106,11 @@ midi_for_light.init = function(id) { // called when the MIDI device is opened & 
 };
 
 midi_for_light.shutdown = function(id) { // called when the MIDI device is closed
+    // Cerrar el transporte si seguia sonando (evita que PC2 quede en "play")
+    if (midi_for_light.transport_playing) {
+        midi_for_light.transport_playing = false;
+        midi.sendShortMsg(0x8F + midi_channel, 0x38, 0);
+    }
     for (let i = 0; i <= 3; i++) {
         if (deck_beat_watchdog_timer[i]) {
             engine.stopTimer(deck_beat_watchdog_timer[i]);
@@ -141,6 +147,17 @@ midi_for_light.calculateDeckPriority = function() {
         if (duration - playposition < deck_ending_time) {
             midi_for_light.decks[i].priority *= deck_ending_priority_factor;
         }
+    }
+
+    // Transporte play/stop para el puente: si algun deck suena, Link transport
+    // arranca (start/stop sync) y PC2 recibe MIDI Start/Stop (0xFA/0xFC).
+    var anyPlaying = false;
+    for (let i = 0; i < 4; i++) {
+        if (midi_for_light.decks[i].playing) { anyPlaying = true; break; }
+    }
+    if (anyPlaying !== midi_for_light.transport_playing) {
+        midi_for_light.transport_playing = anyPlaying;
+        midi.sendShortMsg(0x8F + midi_channel, 0x38, anyPlaying ? 127 : 0);
     }
 
     // Sort Decks by priority
