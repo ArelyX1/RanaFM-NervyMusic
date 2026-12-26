@@ -12,7 +12,7 @@ Un archivo por cosa: cómo usarlo y qué genera.
 | [set-tempo.md](set-tempo.md) | BPM manual (`rana set-tempo`) |
 | [servicios.md](servicios.md) | Arrancar/detener pc1 y pc2 |
 | [logs.md](logs.md) | Ver, filtrar por función, seguir, limpiar y rotar los logs |
-| [deploy.md](deploy.md) | Copiar el repo a PC2 |
+| [deploy.md](deploy.md) | Copiar el repo a PC2, instalar el venv (PC A/PC B) e iniciar en cada PC |
 | [diagnostico.md](diagnostico.md) | `status` y `doctor` |
 | [scripts-legados.md](scripts-legados.md) | Equivalencia script ↔ comando CLI |
 | [variables.md](variables.md) | Variables de entorno `AR3LYXL_*` |

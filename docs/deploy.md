@@ -27,6 +27,57 @@ Resultado:
 - Paso crítico falla → tabla con el detalle (`No route to host`, etc.) + `DEPLOY FALLIDO` (exit 1).
 - Falla solo el venv → `AVISO: repo copiado, pero … fallo` (exit 0; el repo igual quedó copiado).
 
+## Instalación del venv
+
+La CLI vive en un venv en `python/.venv` en cada PC. El Python del sistema
+está bloqueado por PEP 668 (`externally-managed-environment`), así que sin
+venv `pip install` falla: siempre se instala ahí.
+
+Requisitos: `python3` ≥ 3.11 con `venv` (en Debian/Ubuntu:
+`sudo apt install python3-venv`).
+
+### PC A (local, una vez)
+
+```bash
+python3 -m venv python/.venv          # crear el venv
+python/.venv/bin/pip install -e .     # instalar paquete + dependencias
+python/.venv/bin/rana --help          # verificar que la CLI responde
+```
+
+- Tras un `git pull` o al añadir dependencias en `pyproject.toml`:
+  repetir `python/.venv/bin/pip install -e .` (la instalación es
+  *editable*: el código de `src/rana` se toma en vivo, sin reinstalar).
+- `rana doctor` lo comprueba: el check `venv CLI` da `ok` si existe el
+  venv y sus dependencias importan (`typer, rich, structlog, mido`); si
+  falta, el fix que imprime es justo ese par de comandos.
+
+### PC B (remoto, automático)
+
+`rana deploy` lo hace solo como **paso 3 — "preparar venv remoto (CLI
+rana)"** (no crítico), justo después de copiar el repo:
+
+```bash
+cd ~/Downloads/Repos/AR3LYXL
+test -x python/.venv/bin/python || python3 -m venv python/.venv   # solo si no existe
+python/.venv/bin/pip install -q -e .
+```
+
+- `rana deploy --no-setup-venv` lo salta (solo copia el repo).
+- Si este paso falla, el deploy igual termina con `exit 0` y el aviso
+  `AVISO: repo copiado, pero … fallo` — el repo quedó copiado, solo falta
+  el venv.
+
+### PC B (remoto, manual)
+
+Si no usaste `--setup-venv` (o el paso falló), en PC B:
+
+```bash
+cd ~/Downloads/Repos/AR3LYXL
+python3 -m venv python/.venv
+python/.venv/bin/pip install -e .
+python/.venv/bin/rana --help
+```
+
 ## Después: iniciar en PC A y PC B
 
 El deploy solo copia; los servicios se arrancan a mano en cada PC:
