@@ -74,15 +74,17 @@ class LifecycleService:
         if only and source != "manual":
             raise LifecycleError("--only requiere --source manual")
 
+        udp_csv = self._s.require_udp_targets()
         self._pm.kill_patterns(self._kill_patterns_pc1())
         time.sleep(1)
         self._rotate_or_truncate(s.log_a)
         report.notes.append(f"log {s.log_a} listo")
+        report.notes.append(f"targets UDP: {udp_csv}")
 
         argv = [
             str(s.midilink_bin_pc1),
             "--udp-target",
-            s.udp_target_pc2,
+            udp_csv,
             "--ctl-port",
             str(s.tempo_port),
         ]
@@ -103,7 +105,7 @@ class LifecycleService:
             SpawnedProcess(
                 name="midilink (maestro)",
                 pid=pid,
-                argv=["midilink", "--udp-target", s.udp_target_pc2],
+                argv=["midilink", "--udp-target", udp_csv],
             )
         )
         if debug:

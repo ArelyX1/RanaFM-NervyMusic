@@ -44,9 +44,16 @@ struct Args {
     /// Follow mode: let Ableton Link sync tempo from master peers (do not set tempo from MIDI).
     #[arg(long, default_value_t = false)]
     follow: bool,
-    /// UDP target to forward raw MIDI events (master only; unused in follow mode).
-    #[arg(long, default_value = "192.168.100.10:5006")]
-    udp_target: String,
+    /// UDP target(s) to forward raw MIDI events (master only; unused in follow mode).
+    /// Lista separada por coma: el maestro reenvia el MIDI crudo a TODOS.
+    /// Defecto: AR3LYXL_UDP_TARGETS (o .env via dotenvy).
+    #[arg(
+        long,
+        value_delimiter = ',',
+        env = "AR3LYXL_UDP_TARGETS",
+        value_name = "HOST:PUERTO",
+    )]
+    udp_target: Vec<String>,
     /// UDP control port for SETTEMPO/SOURCE (manual BPM and source toggle); 0 disables. Master only.
     #[arg(long, default_value_t = 9001)]
     ctl_port: u16,
@@ -67,7 +74,7 @@ struct Args {
 struct Pipeline {
     adapter: LinkAdapter,
     gate: SourceGate,
-    udp: Option<(UdpSocket, String)>,
+    udp: Option<(UdpSocket, Vec<String>)>,
     out: Arc<Mutex<MidiOutputConnection>>,
 }
 
@@ -86,11 +93,13 @@ impl Pipeline {
     /// Pipeline completo de un mensaje MIDI crudo: UDP al peer, adaptador
     /// Link y re-emision a la salida local (salvo notas del protocolo).
     fn process(&self, stamp: u64, raw: &[u8]) {
-        // Forward raw MIDI to the peer via UDP (master only)
-        if let Some((sock, dest)) = &self.udp {
-            match sock.send_to(raw, dest.as_str()) {
-                Ok(n) => debug!(n, "UDP sent"),
-                Err(e) => tracing::warn!(%e, "UDP send failed"),
+        // Forward raw MIDI to every configured peer via UDP (master only)
+        if let Some((sock, dests)) = &self.udp {
+            for dest in dests {
+                match sock.send_to(raw, dest.as_str()) {
+                    Ok(n) => debug!(n, dest = %dest, "UDP sent"),
+                    Err(e) => tracing::warn!(%e, dest = %dest, "UDP send failed"),
+                }
             }
         }
         if let Err(e) = self.adapter.handle_raw_event(stamp, raw) {
@@ -150,13 +159,26 @@ fn main() -> Result<()> {
     let link_ref = Arc::clone(&adapter.link);
     let state_ref = Arc::clone(&adapter.state);
 
-    // UDP socket for forwarding to the other peer (master only; follow mode does not forward)
+    // UDP socket for forwarding raw MIDI to N followers (master only; follow mode does not forward)
+    let udp_targets: Vec<String> = args
+        .udp_target
+        .iter()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .collect();
     let udp = if args.follow {
         None
+    } else if udp_targets.is_empty() {
+        warn!(
+            "Sin destinos UDP (--udp-target / AR3LYXL_UDP_TARGETS): \
+             el MIDI crudo no se reenviara a ningun follower"
+        );
+        None
     } else {
+        info!(targets = %udp_targets.join(", "), "UDP forward (N followers)");
         UdpSocket::bind("0.0.0.0:0")
             .ok()
-            .map(|s| (s, args.udp_target.clone()))
+            .map(|s| (s, udp_targets))
     };
 
     info!(name = %args.name, "Creating virtual MIDI ports");

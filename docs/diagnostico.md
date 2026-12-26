@@ -13,7 +13,7 @@ python/.venv/bin/rana doctor    # chequeos con arreglo sugerido
 - `procesos` — los vivos de este PC (midilink, relay, CAP_LOG, Mixxx, visores).
 - `udp listen` — solo los puertos del proyecto si escuchan: `:5006` (relay) y `:9001` (SETTEMPO).
 - `logs /tmp` — tamaño de `a`, `b`, `udp`.
-- `ping` — `192.168.100.14` y `192.168.100.10` con ok / sin respuesta.
+- `ping` — `AR3LYXL_PC1_HOST` y **cada follower** de `AR3LYXL_UDP_TARGETS`, con ok / sin respuesta.
 
 **`doctor`** → tabla de chequeos con nivel `OK / WARN / FAIL / INFO` y, si algo falla, la columna **Arreglo** con el comando exacto. Revisa:
 
@@ -24,9 +24,12 @@ python/.venv/bin/rana doctor    # chequeos con arreglo sugerido
 | mapping Mixxx | `bash general/INSTALAR_MIXXX_PC1.sh` |
 | /tmp tmpfs sin CAP_LOG | `rana services start pc1\|pc2` |
 | logs cerca del tope | `rana logs rotate` |
-| ping PC1 / PC2 | revisar la LAN |
+| ping PC1 / follower | revisar la LAN |
+| targets UDP / deploy hosts | `cp .env.example .env` y editar `AR3LYXL_*` |
 | sshpass | `sudo apt install sshpass` |
 
 Códigos de salida:
-- `status` → siempre 0.
+- `status` → **0** si todos los hosts configurados responden, **1** si alguno
+  no responde (imprime `sin respuesta: <host>`).
 - `doctor` → **0** si no hay FAIL (aunque haya WARN), **1** si hay algún FAIL.
+- Cualquier comando sin configuración de red → **2** con mensaje `Config: …`.

@@ -13,7 +13,7 @@ from rana.shared.config import get_settings
 
 def deploy(
     host: Optional[str] = typer.Option(
-        None, "--host", "-H", help="Host de PC2 (default: AR3LYXL_PC2_HOST)"
+        None, "--host", "-H", help="Host de PC2 (default: AR3LYXL_DEPLOY_HOSTS[0])"
     ),
     no_setup_venv: bool = typer.Option(
         False, "--no-setup-venv", help="No preparar el venv remoto"

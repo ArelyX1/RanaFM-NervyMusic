@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.scripts]
-rana = "rana.cli.main:app"
+rana = "rana.cli.main:run"
 
 [build-system]
 requires = ["hatchling"]

@@ -18,7 +18,7 @@ Normalmente no se lanza a mano: lo arranca `rana services start pc2`.
 ## Qué genera
 
 - **Panel CLI** (o líneas en el log con el shim):
-  - `[ok] total=N rate=X/s last=note_on from=192.168.100.14` — cada 10 s si hay tráfico.
+  - `[ok] total=N rate=X/s last=note_on from=<ip_maestro>` — cada 10 s si hay tráfico.
   - `[idle] total=N sin datos hace Xs` — cada 30 s sin datos.
   - `ERR_PARSE len=…` — paquete que no es MIDI válido (máx. 1 cada 5 s).
 - **MIDI en el puerto indicado**: cada datagrama válido → un mensaje MIDI (notes, CC, VU, MTC, clock…).

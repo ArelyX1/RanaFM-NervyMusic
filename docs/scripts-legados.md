@@ -1,6 +1,6 @@
 # Scripts legados (`general/`) ↔ comando CLI
 
-Los scripts siguen funcionando igual; la CLI hace lo mismo sin bloquear en el `tail -f`. Elige uno.
+Los scripts siguen funcionando igual (y leen el mismo `.env` que la CLI, sin IPs hardcodeadas); la CLI hace lo mismo sin bloquear en el `tail -f`. Elige uno.
 
 | Script | Equivalente CLI | Nota |
 |---|---|---|

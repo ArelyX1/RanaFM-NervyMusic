@@ -17,16 +17,19 @@ Cosas funcionales que ya están implementadas y probadas:
 - **Acepta BPM manual** por UDP (SETTEMPO) sin canción en Mixxx, desde PC1 o PC2.
 - **Toggle de fuente (nuevo)**: `rana source manual` desconecta a Mixxx y todo sale de llamadas manuales — o función por función (`source manual bpm,play`), con el resto siguiendo a Mixxx. Detalle: [docs/source.md](docs/source.md).
 - **Emisión manual (nuevo)**: sin Mixxx se pueden mandar notas, CC, VU, MTC, play/stop, beats, deck y BPM desde la CLI o desde código (`rana source note 69 100`); llegan al mismo sitio que las de Mixxx (salida local + apps de PC2).
-- **Gestiona el sistema**: arrancar/apagar PC1 y PC2, logs con tope de 5 MB, deploy a PC2 y diagnóstico (`status` / `doctor`).
+- **Gestiona el sistema**: arrancar/apagar PC1 y PC2, logs con tope de 5 MB, deploy a los followers y diagnóstico (`status` / `doctor`).
 
 Detalle de cada mensaje: [docs/mensajes.md](docs/mensajes.md).
 
-| | Host | IP LAN | Rol |
-|---|---|---|---|
-| PC1 (esta laptop) | `ady-serv` | `192.168.100.14` | **MAESTRO** (Mixxx) |
-| PC2 | `adyx-srvpc` | `192.168.100.10` | **FOLLOWER** (synths) |
+La red **no está hardcodeada**: hosts y followers viven en **`.env`**
+(`cp .env.example .env` la primera vez; ver [docs/variables.md](docs/variables.md)).
 
-Usuario: `arelyxl` / contraseña: `elmomero123` (sudo incluido).
+| | Host | IP LAN (en `.env`) | Rol |
+|---|---|---|---|
+| PC1 (esta laptop) | `ady-serv` | `AR3LYXL_PC1_HOST` | **MAESTRO** (Mixxx) |
+| PC2, PC3… | `adyx-srvpc`, … | `AR3LYXL_UDP_TARGETS` | **FOLLOWERS** (synths), N máquinas |
+
+Credenciales de deploy (sshpass): `AR3LYXL_DEPLOY_USER` / `AR3LYXL_DEPLOY_PASSWORD` en `.env`.
 
 ## Estructura
 - `docs/` — un archivo por cosa: uso y qué genera ([índice](docs/README.md)).
@@ -63,7 +66,7 @@ Ver BPM: `bash general/VER_LOG_B.sh`. Debe coincidir con PC1.
 
 **4. BPM manual sin canción en Mixxx (desde cualquier PC):**
 ```bash
-bash general/SETTEMPO.sh 194                    # script legado -> 192.168.100.14:9001
+bash general/SETTEMPO.sh 194                    # script legado -> maestro:9001 (AR3LYXL_PC1_HOST)
 python/.venv/bin/rana set-tempo 194          # CLI
 ```
 Se propaga a PC2 por Link. Rango 10–500 BPM.
@@ -93,11 +96,15 @@ python/.venv/bin/rana --help
 | `rana services start\|stop pc1\|pc2` | Arranca/detiene midilink + relay + CAP_LOG (mismo flujo que `INICIAR_*`); en pc1 acepta `--source manual [--only bpm,play]` y `--debug` (logs de beat/note/cc/vu/mtc) |
 | `rana services status` | Procesos vivos por lado |
 | `rana logs [list\|show\|follow\|grep\|funcs\|clear\|rotate]` | Los tres logs de `/tmp` con tope de 5 MB; `show/follow` aceptan filtro por función (`logs show a bpm`) y `grep` busca en todos ([guía](docs/logs.md)) |
-| `rana deploy [--host]` | Copia el repo a PC2 + prepara el venv remoto (sshpass/scp) |
+| `rana deploy [--host]` | Copia el repo a un follower (host de `.env` o `--host`) + prepara el venv remoto (sshpass/scp) |
 | `rana status` | Procesos, puertos UDP, tamaño de logs y ping |
 | `rana doctor` | Diagnóstico con sugerencias (exit 1 si hay FAIL) |
 
-Configuración por env con prefijo `AR3LYXL_` (p.ej. `AR3LYXL_PC2_HOST`, `AR3LYXL_RELAY_PORT`); ver `src/rana/shared/config.py`.
+Configuración por env con prefijo `AR3LYXL_` desde **`.env`** (p.ej.
+`AR3LYXL_PC1_HOST`, `AR3LYXL_UDP_TARGETS` = lista `host:puerto` con **N
+followers**, `AR3LYXL_RELAY_PORT`); sin IPs en el código. Si falta algo, los
+comandos imprimen `Config: …` y salen con exit 2. Referencia:
+[docs/variables.md](docs/variables.md) y `src/rana/shared/config.py`.
 
 ## Qué viaja por el puente
 
@@ -123,6 +130,6 @@ manual la entrada de Mixxx se ignora y las señales las mandas tú.
 
 ## Solución rápida
 - **`rana doctor`** primero: revisa venv, binarios, mapping, `/tmp`, red y herramientas con el arreglo sugerido.
-- PC2 no sigue → verificar `ping 192.168.100.10`, que PC1 esté corriendo y que `aconnect -i` en PC2 muestre `MIDILink input` + `Link`.
+- PC2 no sigue → verificar el `ping` de `rana status` (PC1 y cada follower), que PC1 esté corriendo y que `aconnect -i` en PC2 muestre `MIDILink input` + `Link`.
 - Mixxx no conecta → cerrar/abrir Mixxx o re-aplicar el preset `MIDI for light` sobre `Link` (el puerto de Rust debe existir ANTES de abrir Mixxx).
 - Logs vacíos → mirar `/tmp/midilink_a.log` (PC1) o `/tmp/midilink_b.log` (PC2); el iniciador ya deja un `tail -f` en terminal.

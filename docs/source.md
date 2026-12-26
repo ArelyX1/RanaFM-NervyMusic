@@ -52,7 +52,7 @@ bash general/FUENTE.sh status            # o: FUENTE.sh manual [bpm,play] | mixx
 ```python
 from rana.source import build_source_service
 
-svc = build_source_service()                  # apunta al maestro (AR3LYXL_TEMPO_*)
+svc = build_source_service()                  # maestro desde .env (AR3LYXL_PC1_HOST / TEMPO_HOST)
 svc.state()                                   # -> SourceState(mode, funcs)
 svc.set_manual()                              # todas las funciones
 svc.set_manual("bpm,play")                    # lista parcial
@@ -118,5 +118,5 @@ Link ven el compás avanzar aunque no exista Mixxx.
 ## Requisitos
 
 - El maestro corriendo en PC1: `rana services start pc1`.
-- Si no responde: `Error: sin respuesta de 192.168.100.14:9001 (¿está
+- Si no responde: `Error: sin respuesta de <maestro>:9001 (¿está
   corriendo el maestro? ...)`.

@@ -13,7 +13,7 @@ def build_tempo_service(
     port: int | None = None,
 ) -> TempoService:
     settings = settings or get_settings()
-    host = host or settings.tempo_host
+    host = host or settings.require_ctl_host()
     port = port or settings.tempo_port
     return TempoService(
         sink=UdpTempoSink(host, port),

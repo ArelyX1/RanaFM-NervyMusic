@@ -6,7 +6,7 @@ Escribe un BPM en la sesión Link del maestro sin necesidad de canción en Mixxx
 
 ```bash
 python/.venv/bin/rana set-tempo 194
-python/.venv/bin/rana set-tempo 133.5 --host 192.168.100.14 --port 9001
+python/.venv/bin/rana set-tempo 133.5 --host <otro_maestro> --port 9001
 python/.venv/bin/rana tempo 194            # alias corto
 python/.venv/bin/rana source bpm 194       # igual, con confirmación (ver source.md)
 

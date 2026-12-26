@@ -47,11 +47,14 @@ class StatusService:
             (e.name, e.size_human if e.exists else "-", e.exists)
             for e in self._logs.entries()
         ]
-        ping = {
-            self._s.pc1_host: self._probe.ping(self._s.pc1_host),
-            self._s.pc2_host: self._probe.ping(self._s.pc2_host),
-        }
+        ping: dict[str, bool] = {}
+        for host in self._ping_hosts():
+            ping[host] = self._probe.ping(host)
         return StatusReport(processes={"procesos": procs}, listeners=listeners, logs=logs, ping=ping)
+
+    def _ping_hosts(self) -> list[str]:
+        """PC1 + N followers (los vacios se omiten)."""
+        return [h for h in (self._s.pc1_host, *self._s.follower_hosts) if h]
 
 
 class DoctorService:
@@ -216,19 +219,77 @@ class DoctorService:
         return [CheckResult("logs", Level.ok, "los tres logs existen")]
 
     def _check_network(self) -> list[CheckResult]:
-        out = []
-        for label, host in (("PC1", self._s.pc1_host), ("PC2", self._s.pc2_host)):
-            if self._probe.ping(host):
-                out.append(CheckResult(f"ping {label}", Level.ok, host))
-            else:
-                out.append(
-                    CheckResult(
-                        f"ping {label}",
-                        Level.warn,
-                        f"{host} no responde",
-                        fix="revisa la LAN/cable",
-                    )
+        out: list[CheckResult] = []
+        if self._s.pc1_host:
+            out.extend(self._ping_check("PC1", self._s.pc1_host))
+        else:
+            out.append(
+                CheckResult(
+                    "ping PC1",
+                    Level.warn,
+                    "AR3LYXL_PC1_HOST vacio",
+                    fix="cp .env.example .env  y editar AR3LYXL_PC1_HOST",
                 )
+            )
+        for i, host in enumerate(self._s.follower_hosts, 1):
+            out.extend(self._ping_check(f"follower {i}", host))
+        out.extend(self._check_targets())
+        return out
+
+    def _ping_check(self, label: str, host: str) -> list[CheckResult]:
+        if self._probe.ping(host):
+            return [CheckResult(f"ping {label}", Level.ok, host)]
+        return [
+            CheckResult(
+                f"ping {label}",
+                Level.warn,
+                f"{host} no responde",
+                fix="revisa la LAN/cable",
+            )
+        ]
+
+    def _check_targets(self) -> list[CheckResult]:
+        """Config de red presente (.env / AR3LYXL_*): sin ella nada funciona."""
+        out: list[CheckResult] = []
+        if self._s.udp_targets:
+            out.append(
+                CheckResult(
+                    "targets UDP",
+                    Level.ok,
+                    f"{len(self._s.udp_targets)}: {', '.join(self._s.udp_targets)}",
+                )
+            )
+        else:
+            out.append(
+                CheckResult(
+                    "targets UDP",
+                    Level.warn,
+                    "AR3LYXL_UDP_TARGETS vacio (el maestro no reenviara MIDI)",
+                    fix="cp .env.example .env  y editar AR3LYXL_UDP_TARGETS",
+                )
+            )
+        if self._s.deploy_targets:
+            origen = (
+                "AR3LYXL_DEPLOY_HOSTS"
+                if self._s.deploy_hosts
+                else "heredado de AR3LYXL_UDP_TARGETS"
+            )
+            out.append(
+                CheckResult(
+                    "deploy hosts",
+                    Level.ok,
+                    f"{', '.join(self._s.deploy_targets)} ({origen})",
+                )
+            )
+        else:
+            out.append(
+                CheckResult(
+                    "deploy hosts",
+                    Level.warn,
+                    "AR3LYXL_DEPLOY_HOSTS vacio (rana deploy no funcionara)",
+                    fix="cp .env.example .env  y editar AR3LYXL_DEPLOY_HOSTS",
+                )
+            )
         return out
 
     def _check_tools(self) -> list[CheckResult]:

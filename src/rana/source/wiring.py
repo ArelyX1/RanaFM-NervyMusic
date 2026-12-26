@@ -13,7 +13,7 @@ def build_source_service(
     port: int | None = None,
 ) -> SourceService:
     settings = settings or get_settings()
-    host = host or settings.tempo_host
+    host = host or settings.require_ctl_host()
     port = port or settings.tempo_port
     return SourceService(
         sender=UdpControlSender(host, port, timeout=settings.ctl_timeout),

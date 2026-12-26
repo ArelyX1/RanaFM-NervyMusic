@@ -1,31 +1,44 @@
-# Deploy a PC2
+# Deploy a los followers (PC B)
 
-Copia el repo completo a PC2 y deja la CLI instalada allí. Se corre en **PC A**
-(PC1) apuntando a PC B (PC2); no arranca ningún servicio, solo copia.
+Copia el repo completo a un follower y deja la CLI instalada allí. Se corre en
+**PC A** (PC1, maestro); no arranca ningún servicio, solo copia. El destino
+sale de **`.env`** (`AR3LYXL_DEPLOY_HOSTS`, si no `AR3LYXL_UDP_TARGETS`):
+sin IPs en el código.
 
 ## Uso
 
 ```bash
-python/.venv/bin/rana deploy
-python/.venv/bin/rana deploy --host 192.168.100.10
-python/.venv/bin/rana deploy --no-setup-venv   # solo copiar, sin venv remoto
+python/.venv/bin/rana deploy                      # al primer follower de .env
+python/.venv/bin/rana deploy --host <ip_follower> # a uno concreto
+python/.venv/bin/rana deploy --no-setup-venv      # solo copiar, sin venv remoto
 
-# script legado (solo copia, sin venv)
-bash general/DEPLOY_PC_B.sh [ip_pc2]
+# con N followers: uno por destino
+for h in $(tr ',' ' ' <<< "$AR3LYXL_UDP_TARGETS"); do
+  python/.venv/bin/rana deploy --host "${h%%:*}"
+done
+
+# script legado (solo copia, sin venv; host y credenciales de .env)
+bash general/DEPLOY_PC_B.sh [host]
 ```
+
+Si falta la configuración, la CLI imprime `Config: …` (con el arreglo) y sale
+con **exit 2**.
 
 ## Qué genera
 
 Tabla de pasos en pantalla:
 
-1. **crear directorio remoto** — `ssh … mkdir -p ~/Downloads/Repos` (usuario `arelyxl`, auth con `sshpass`).
+1. **crear directorio remoto** — `ssh … mkdir -p ~/Downloads/Repos` (usuario `AR3LYXL_DEPLOY_USER`, auth con `sshpass` y `AR3LYXL_DEPLOY_PASSWORD`).
 2. **copiar repo → …** — `scp -r` de este repo a `~/Downloads/Repos/` (queda `~/Downloads/Repos/AR3LYXL`).
-3. **preparar venv remoto** (no crítico) — crea `python/.venv` en PC2 y `pip install -e .`, para que `rana` funcione allí.
+3. **preparar venv remoto** (no crítico) — crea `python/.venv` en el follower y `pip install -e .`, para que `rana` funcione allí.
 
 Resultado:
-- Todo ok → `OK repo desplegado en 192.168.100.10` (exit 0).
+- Todo ok → `OK repo desplegado en <host>` (exit 0).
 - Paso crítico falla → tabla con el detalle (`No route to host`, etc.) + `DEPLOY FALLIDO` (exit 1).
 - Falla solo el venv → `AVISO: repo copiado, pero … fallo` (exit 0; el repo igual quedó copiado).
+
+El `.env` viaja con el repo (`scp -r` copia todo), así que en el follower
+`rana` y los scripts leen la misma configuración de red.
 
 ## Instalación del venv
 

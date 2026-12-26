@@ -12,6 +12,8 @@ from rana.cli.commands import services as services_cmd
 from rana.cli.commands import source as source_cmd
 from rana.cli.commands import status as status_cmd
 from rana.cli.commands import tempo as tempo_cmd
+from rana.cli.rendering import console
+from rana.shared.config import ConfigError
 from rana.shared.logging import setup_logging
 
 app = typer.Typer(
@@ -49,5 +51,18 @@ app.add_typer(logs_cmd.app, name="logs")
 app.add_typer(source_cmd.app, name="source")
 
 
+def run() -> None:
+    """Punto de entrada de la CLI (``rana`` y ``python -m rana``).
+
+    Convierte un ``ConfigError`` (falta de ``.env`` / ``AR3LYXL_*``) en un
+    mensaje claro con el arreglo, en vez de un traceback.
+    """
+    try:
+        app()
+    except ConfigError as exc:
+        console.print(f"[red]Config:[/red] {exc}")
+        raise SystemExit(2) from None
+
+
 if __name__ == "__main__":
-    app()
+    run()

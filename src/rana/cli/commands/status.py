@@ -9,6 +9,16 @@ from rana.diagnostics import build_status_service
 
 
 def status() -> None:
-    """Muestra procesos vivos, puertos UDP, tamano de logs y conectividad."""
+    """Muestra procesos vivos, puertos UDP, tamano de logs y conectividad.
+
+    Exit 1 si algun host configurado no responde.
+    """
     service = build_status_service()
-    console.print(status_table(service.report()))
+    report = service.report()
+    console.print(status_table(report))
+    unreachable = [h for h, ok in report.ping.items() if not ok]
+    if unreachable:
+        console.print(
+            f"[red]sin respuesta:[/red] {', '.join(unreachable)}"
+        )
+        raise typer.Exit(1)

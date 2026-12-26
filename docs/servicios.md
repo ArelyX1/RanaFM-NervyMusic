@@ -23,11 +23,11 @@ python/.venv/bin/rana services start pc1 --debug
 
 **`services start pc1`**
 1. Mata restos (`midilink`, visores, `CAP_LOG.sh`), rota `/tmp/midilink_a.log` si pasó de 5 MB y lo vacía.
-2. Proceso `midilink` (maestro) con `--udp-target 192.168.100.10:5006 --ctl-port 9001` (+ `--source`/`--only` si se pasaron), `RUST_LOG=midilink=info` (o `midilink=debug` con `--debug`, que además loguea beat/note/cc/vu/mtc), saliendo al log `a`.
+2. Proceso `midilink` (maestro) con `--udp-target <lista de AR3LYXL_UDP_TARGETS> --ctl-port 9001` (+ `--source`/`--only` si se pasaron), `RUST_LOG=midilink=info` (o `midilink=debug` con `--debug`, que además loguea beat/note/cc/vu/mtc), saliendo al log `a`.
 3. Proceso `CAP_LOG.sh` que trunca ese log a 5 MB cada 60 s.
 - Resultado: `OK pc1 iniciado` + pids + `fuente=manual funciones=bpm` (si se indicó). Puerto `:9001` (control) escuchando.
 
-Errores: `Fuente invalida: raro (mixxx|manual)`, `--only requiere --source manual`, `--source/--only solo aplican a pc1`.
+Errores: `Fuente invalida: raro (mixxx|manual)`, `--only requiere --source manual`, `--source/--only solo aplican a pc1`, y `Config: Sin followers: define AR3LYXL_UDP_TARGETS …` (exit 2) si `.env` no tiene destinos.
 
 **`services start pc2`**
 1. Mata restos, rota `/tmp/midilink_b.log` y `/tmp/midilink_udp_recv.log`.

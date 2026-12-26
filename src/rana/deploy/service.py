@@ -19,7 +19,12 @@ class DeployService:
     def deploy(
         self, host: str | None = None, setup_venv: bool = True
     ) -> DeployReport:
-        target = (host or self._s.pc2_host).strip()
-        if not target:
-            raise DeployError("Host de destino vacio")
+        if host is None:
+            # valida AR3LYXL_DEPLOY_HOSTS (o los followers) y credenciales
+            target = self._s.require_deploy_targets()[0]
+            self._s.require_deploy_password()
+        else:
+            target = host.strip()
+            if not target:
+                raise DeployError("Host de destino vacio")
         return self._deployer.deploy(target, setup_venv=setup_venv)
