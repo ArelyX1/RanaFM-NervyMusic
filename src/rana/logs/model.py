@@ -51,11 +51,16 @@ LOG_FUNCS: tuple[FuncLog, ...] = (
     FuncLog("play", "info", "transporte: play/stop y MIDI Start/Stop 0xFA/0xFC"),
     FuncLog("deck", "info", "cambio de deck activo (nota 0x30)"),
     FuncLog("beat", "debug", "beats: nota 0x32, BEAT manual y auto-beat"),
-    FuncLog("note", "debug", "notas musicales hacia el puente"),
+    FuncLog("note", "debug", "notas musicales y note-off hacia el puente"),
     FuncLog("cc", "debug", "control change"),
     FuncLog("vu", "debug", "niveles VU (notas 0x40-0x6C)"),
     FuncLog("mtc", "debug", "sysex MTC / timecode"),
     FuncLog("sysex", "debug", "sysex que no es MTC"),
+    FuncLog("poly", "debug", "polypressure manual (0xA0)"),
+    FuncLog("pitch", "debug", "pitch bend manual (0xE0)"),
+    FuncLog("press", "debug", "aftertouch de canal manual (0xD0)"),
+    FuncLog("program", "debug", "program change manual (0xC0)"),
+    FuncLog("raw", "debug", "bytes MIDI crudos inyectados (RAW)"),
 )
 
 

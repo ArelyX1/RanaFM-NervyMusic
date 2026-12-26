@@ -16,7 +16,7 @@ Cosas funcionales que ya están implementadas y probadas:
 - **Repite en la salida local** todo el MIDI que entra (menos las notas del protocolo, `0x30`–`0x38`), para conectar apps en el mismo PC.
 - **Acepta BPM manual** por UDP (SETTEMPO) sin canción en Mixxx, desde PC1 o PC2.
 - **Toggle de fuente (nuevo)**: `rana source manual` desconecta a Mixxx y todo sale de llamadas manuales — o función por función (`source manual bpm,play`), con el resto siguiendo a Mixxx. Detalle: [docs/source.md](docs/source.md).
-- **Emisión manual (nuevo)**: sin Mixxx se pueden mandar notas, CC, VU, MTC, play/stop, beats, deck y BPM desde la CLI o desde código (`rana source note 69 100`); llegan al mismo sitio que las de Mixxx (salida local + apps de PC2).
+- **Emisión manual (nuevo)**: sin Mixxx se puede mandar **todo el MIDI** — notas, note-off, polypressure, pitch bend, aftertouch, program change, CC, VU, MTC, sysex libre, bytes crudos, play/stop, beats, deck y BPM — desde la CLI o desde código Python (`rana source note 69 100`, `rana source pitch 8191`, `rana source raw "90 3C 64"`); llega al mismo sitio que las de Mixxx (salida local + apps de PC2). Detalle: [docs/source.md](docs/source.md).
 - **Gestiona el sistema**: arrancar/apagar PC1 y PC2, logs con tope de 5 MB, deploy a los followers y diagnóstico (`status` / `doctor`).
 
 Detalle de cada mensaje: [docs/mensajes.md](docs/mensajes.md).
@@ -33,6 +33,7 @@ Credenciales de deploy (sshpass): `AR3LYXL_DEPLOY_USER` / `AR3LYXL_DEPLOY_PASSWO
 
 ## Estructura
 - `docs/` — un archivo por cosa: uso y qué genera ([índice](docs/README.md)).
+- `docs/interno.md` — cómo funciona por dentro (hilos, gate, protocolos, arquitectura hexagonal).
 - `src/rana/` — paquete Python (CLI + capacidades: `source`, `relay`, `tempo`, `lifecycle`, `logs`, `deploy`, `diagnostics`).
 - `pc1/` — fuente Rust `midilink/` (con binario compilado) + `Midi_for_light-scripts.js` (mapping Mixxx parcheada).
 - `pc2/` — binario `midilink` (`--follow`), `recv_midi_udp.py` (shim de compatibilidad del relay), `chataigne_module/`.

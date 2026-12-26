@@ -41,11 +41,16 @@ python/.venv/bin/rana logs grep "Transport" udp     # texto libre, log concreto
 | `play` | info | transporte: play/stop y `MIDI Start/Stop` 0xFA/0xFC |
 | `deck` | info | cambio de deck activo (nota 0x30) |
 | `beat` | debug | beats: nota 0x32, `BEAT` manual y auto-beat |
-| `note` | debug | notas musicales hacia el puente |
+| `note` | debug | notas musicales y note-off hacia el puente |
 | `cc` | debug | control change |
 | `vu` | debug | niveles VU (notas 0x40–0x6C) |
 | `mtc` | debug | sysex MTC / timecode |
 | `sysex` | debug | sysex que no es MTC |
+| `poly` | debug | polypressure manual (`POLY`, 0xA0) |
+| `pitch` | debug | pitch bend manual (`PITCH`, 0xE0) |
+| `press` | debug | aftertouch de canal manual (`PRESS`, 0xD0) |
+| `program` | debug | program change manual (`PROGRAM`, 0xC0) |
+| `raw` | debug | bytes crudos inyectados (`RAW`) |
 
 - **info** = siempre visible; **debug** = requiere arrancar con
   `rana services start pc1 --debug` (pone `RUST_LOG=midilink=debug`).

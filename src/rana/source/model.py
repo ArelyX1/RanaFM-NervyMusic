@@ -21,9 +21,10 @@ class Function(str, Enum):
     bpm = "bpm"     # tempo (0x34/0x36/0x37 o BPM manual)
     play = "play"   # transporte play/stop (nota 0x38)
     vu = "vu"       # niveles VU (notas 0x40-0x6C)
-    note = "note"   # notas musicales
+    note = "note"   # notas musicales (on/off/polypressure)
     cc = "cc"       # control change
     mtc = "mtc"     # timecode (sysex fullframe)
+    midi = "midi"   # mensajes arbitrarios: pitch, aftertouch, program, sysex libre, raw
 
 
 def parse_functions(spec: "list[str] | str | None") -> frozenset[Function]:

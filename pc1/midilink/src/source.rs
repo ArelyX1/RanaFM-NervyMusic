@@ -26,9 +26,12 @@ pub enum Function {
     Note = 5,
     Cc = 6,
     Mtc = 7,
+    /// Mensajes arbitrarios que Mixxx no emite: pitch bend, aftertouch,
+    /// program change, sysex libre y bytes crudos.
+    Midi = 8,
 }
 
-pub const ALL_FUNCTIONS: [Function; 8] = [
+pub const ALL_FUNCTIONS: [Function; 9] = [
     Function::Deck,
     Function::Beat,
     Function::Bpm,
@@ -37,6 +40,7 @@ pub const ALL_FUNCTIONS: [Function; 8] = [
     Function::Note,
     Function::Cc,
     Function::Mtc,
+    Function::Midi,
 ];
 
 impl Function {
@@ -56,6 +60,7 @@ impl Function {
             Function::Note => "note",
             Function::Cc => "cc",
             Function::Mtc => "mtc",
+            Function::Midi => "midi",
         }
     }
 
@@ -115,7 +120,12 @@ pub fn classify(raw: &[u8]) -> Function {
             _ => Function::Note,
         },
         Some(0xB0..=0xBF) => Function::Cc,
-        Some(0xF0) => Function::Mtc, // sysex (MTC fullframe del mapping)
+        // Program change, channel pressure y pitch bend: no los emite Mixxx
+        // en este mapping, van al grupo `midi` (emision manual arbitraria).
+        Some(0xC0..=0xDF) | Some(0xE0..=0xEF) => Function::Midi,
+        // Sysex: el fullframe MTC del mapping es `mtc`; cualquier otro, `midi`.
+        Some(0xF0) if raw.starts_with(&[0xF0, 0x7F, 0x7F, 0x01, 0x01]) => Function::Mtc,
+        Some(0xF0) => Function::Midi,
         _ => Function::Note,
     }
 }

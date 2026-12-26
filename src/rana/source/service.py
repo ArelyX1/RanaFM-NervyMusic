@@ -23,6 +23,25 @@ class SourceError(RuntimeError):
     """Comando rechazado: gate de fuente, validacion o sin respuesta."""
 
 
+def _parse_hex(spec: str, label: str) -> bytes:
+    """``"F0 7E F7"`` / ``"f07ef7"`` / ``"F0:7E:F7"`` -> bytes.
+
+    Validacion local para no gastar una ida/vuelta UDP con basura: longitud
+    par, digitos hexadecimales y tope de 240 bytes (el buffer de control).
+    """
+    clean = re.sub(r"[\s:\-]", "", spec)
+    if not clean:
+        raise SourceError(f"{label}: hex vacio")
+    if len(clean) % 2:
+        raise SourceError(f"{label}: longitud impar ('{spec}')")
+    if len(clean) > 480:
+        raise SourceError(f"{label}: demasiado largo (max 240 bytes)")
+    try:
+        return bytes.fromhex(clean)
+    except ValueError:
+        raise SourceError(f"{label}: hex invalido ('{spec}')") from None
+
+
 class SourceService:
     """Emite comandos al maestro y controla la fuente de senales."""
 
@@ -92,11 +111,7 @@ class SourceService:
         self._int_range(key, 0, 127, "key")
         self._int_range(vel, 0, 127, "vel")
         self._int_range(channel, 0, 15, "canal")
-        if key in _PROTOCOL_KEYS:
-            raise SourceError(
-                f"key 0x{key:02X} reservada del protocolo "
-                "(usa play/stop, beat, bpm o deck)"
-            )
+        self._require_free_key(key)
         suffix = f" {channel}" if channel else ""
         self._send(f"NOTE {key} {vel}{suffix}")
 
@@ -128,6 +143,62 @@ class SourceService:
         if hr > 23 or mn > 59 or ss > 59 or fr > 29:
             raise SourceError(f"MTC fuera de rango: '{timecode}'")
         self._send(f"MTC {hr:02d}:{mn:02d}:{ss:02d}:{fr:02d}")
+
+    # ------------------------------------------------- todo el MIDI (manual)
+    def note_off(self, key: int, vel: int = 64, channel: int = 0) -> None:
+        """Nota apagada (0x80) hacia el puente."""
+        self._int_range(key, 0, 127, "key")
+        self._int_range(vel, 0, 127, "vel")
+        self._int_range(channel, 0, 15, "canal")
+        self._require_free_key(key)
+        suffix = f" {channel}" if channel else ""
+        self._send(f"NOTEOFF {key} {vel}{suffix}")
+
+    def poly(self, key: int, vel: int, channel: int = 0) -> None:
+        """Polypressure (0xA0) sobre una nota."""
+        self._int_range(key, 0, 127, "key")
+        self._int_range(vel, 0, 127, "vel")
+        self._int_range(channel, 0, 15, "canal")
+        self._require_free_key(key)
+        suffix = f" {channel}" if channel else ""
+        self._send(f"POLY {key} {vel}{suffix}")
+
+    def pitch_bend(self, value: int, channel: int = 0) -> None:
+        """Pitch bend -8192..8191 (0 = centro)."""
+        self._int_range(value, -8192, 8191, "pitch")
+        self._int_range(channel, 0, 15, "canal")
+        suffix = f" {channel}" if channel else ""
+        self._send(f"PITCH {value}{suffix}")
+
+    def aftertouch(self, value: int, channel: int = 0) -> None:
+        """Channel pressure / aftertouch de canal (0xD0)."""
+        self._int_range(value, 0, 127, "valor")
+        self._int_range(channel, 0, 15, "canal")
+        suffix = f" {channel}" if channel else ""
+        self._send(f"PRESS {value}{suffix}")
+
+    def program(self, program: int, channel: int = 0) -> None:
+        """Program change (0xC0)."""
+        self._int_range(program, 0, 127, "programa")
+        self._int_range(channel, 0, 15, "canal")
+        suffix = f" {channel}" if channel else ""
+        self._send(f"PROGRAM {program}{suffix}")
+
+    def sysex(self, data: str) -> None:
+        """SysEx arbitrario en hex: ``F0 7E 7F 06 01 F7`` (o ``f07e7f0601f7``)."""
+        raw = _parse_hex(data, "sysex")
+        if raw[0] != 0xF0 or raw[-1] != 0xF7:
+            raise SourceError("sysex debe empezar por F0 y terminar en F7")
+        self._send(f"SYSEX {raw.hex()}")
+
+    def raw(self, data: str) -> None:
+        """Bytes MIDI crudos en hex (modo experto): ``90 3C 64``, ``E0 00 40``...
+
+        El maestro los reenvia por UDP a los followers, los adapta a Link y
+        los re-emite en la salida local (salvo las notas reservadas).
+        """
+        raw = _parse_hex(data, "raw")
+        self._send(f"RAW {raw.hex()}")
 
     def bpm(self, value: float) -> None:
         """BPM manual en la sesion Link (siempre disponible, como SETTEMPO)."""
@@ -161,6 +232,15 @@ class SourceService:
             return SourceState.parse(reply)
         except ValueError as exc:
             raise SourceError(str(exc)) from None
+
+    @staticmethod
+    def _require_free_key(key: int) -> None:
+        """Las notas reservadas del protocolo tienen comando propio."""
+        if key in _PROTOCOL_KEYS:
+            raise SourceError(
+                f"key 0x{key:02X} reservada del protocolo "
+                "(usa play/stop, beat, bpm o deck)"
+            )
 
     @staticmethod
     def _int_range(value: int, lo: int, hi: int, name: str) -> None:

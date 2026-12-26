@@ -447,13 +447,137 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                 Ok(v) => v,
                 Err(e) => return Some(format!("ERR {e}")),
             };
-            if [0x30, 0x32, 0x34, 0x36, 0x37, 0x38].contains(&key) {
+            if is_protocol_key(key) {
                 return Some(format!(
                     "ERR key 0x{key:02X} reservada del protocolo (usa play/stop, beat, bpm o deck)"
                 ));
             }
             p.process(now_micros(), &[0x90 | (ch & 0x0F), key, vel]);
             Some("OK NOTE".into())
+        }
+        "NOTEOFF" => {
+            if let Some(err) = gate_err(p, Function::Note, "NOTEOFF") {
+                return Some(err);
+            }
+            // uso: <key> [vel] [canal]  (vel por defecto 64)
+            if rest.is_empty() || rest.len() > 3 {
+                return Some("ERR uso: NOTEOFF <key> [vel 0-127] [canal 0-15]".into());
+            }
+            let key = match num_arg(rest.first().copied(), "key", 127) {
+                Ok(v) => v,
+                Err(e) => return Some(format!("ERR uso: NOTEOFF <key> ({e})")),
+            };
+            if is_protocol_key(key) {
+                return Some(format!("ERR key 0x{key:02X} reservada del protocolo"));
+            }
+            let vel = if rest.len() >= 2 {
+                match num_arg(rest.get(1).copied(), "vel", 127) {
+                    Ok(v) => v,
+                    Err(e) => return Some(format!("ERR uso: NOTEOFF <key> [vel] ({e})")),
+                }
+            } else {
+                64
+            };
+            let ch = match optional_channel(rest.get(2).copied()) {
+                Ok(v) => v,
+                Err(e) => return Some(e),
+            };
+            p.process(now_micros(), &[0x80 | (ch & 0x0F), key, vel]);
+            Some("OK NOTEOFF".into())
+        }
+        "POLY" => {
+            if let Some(err) = gate_err(p, Function::Note, "POLY") {
+                return Some(err);
+            }
+            // polypressure: <key> <vel> [canal]
+            let (key, vel, ch) = match note_args(&rest) {
+                Ok(v) => v,
+                Err(e) => return Some(format!("ERR uso: POLY <key> <vel> [canal] ({e})")),
+            };
+            if is_protocol_key(key) {
+                return Some(format!("ERR key 0x{key:02X} reservada del protocolo"));
+            }
+            p.process(now_micros(), &[0xA0 | (ch & 0x0F), key, vel]);
+            Some("OK POLY".into())
+        }
+        "PITCH" => {
+            if let Some(err) = gate_err(p, Function::Midi, "PITCH") {
+                return Some(err);
+            }
+            // pitch bend: <-8192..8191> [canal] -> 14 bits (0 = -8192, 16383 = +8191)
+            let val = match i16_arg(rest.first().copied(), "pitch", -8192, 8191) {
+                Ok(v) => v,
+                Err(e) => return Some(format!("ERR uso: PITCH <-8192..8191> [canal] ({e})")),
+            };
+            let ch = match optional_channel(rest.get(1).copied()) {
+                Ok(v) => v,
+                Err(e) => return Some(e),
+            };
+            let u = (val as i32 + 8192) as u16;
+            p.process(
+                now_micros(),
+                &[0xE0 | (ch & 0x0F), (u & 0x7F) as u8, ((u >> 7) & 0x7F) as u8],
+            );
+            Some(format!("OK PITCH {val}"))
+        }
+        "PRESS" => {
+            if let Some(err) = gate_err(p, Function::Midi, "PRESS") {
+                return Some(err);
+            }
+            // channel pressure (aftertouch de canal): <0-127> [canal]
+            let val = match num_arg(rest.first().copied(), "valor", 127) {
+                Ok(v) => v,
+                Err(e) => return Some(format!("ERR uso: PRESS <0-127> [canal] ({e})")),
+            };
+            let ch = match optional_channel(rest.get(1).copied()) {
+                Ok(v) => v,
+                Err(e) => return Some(e),
+            };
+            p.process(now_micros(), &[0xD0 | (ch & 0x0F), val]);
+            Some(format!("OK PRESS {val}"))
+        }
+        "PROGRAM" => {
+            if let Some(err) = gate_err(p, Function::Midi, "PROGRAM") {
+                return Some(err);
+            }
+            // program change: <0-127> [canal]
+            let val = match num_arg(rest.first().copied(), "programa", 127) {
+                Ok(v) => v,
+                Err(e) => return Some(format!("ERR uso: PROGRAM <0-127> [canal] ({e})")),
+            };
+            let ch = match optional_channel(rest.get(1).copied()) {
+                Ok(v) => v,
+                Err(e) => return Some(e),
+            };
+            p.process(now_micros(), &[0xC0 | (ch & 0x0F), val]);
+            Some(format!("OK PROGRAM {val}"))
+        }
+        "SYSEX" => {
+            if let Some(err) = gate_err(p, Function::Midi, "SYSEX") {
+                return Some(err);
+            }
+            let bytes = match parse_hex(&rest.join(""), 240) {
+                Ok(v) => v,
+                Err(e) => return Some(format!("ERR SYSEX {e} (uso: F0 ... F7 en hex)")),
+            };
+            if bytes.first() != Some(&0xF0) || bytes.last() != Some(&0xF7) {
+                return Some("ERR SYSEX: debe empezar por F0 y terminar en F7".into());
+            }
+            p.process(now_micros(), &bytes);
+            Some(format!("OK SYSEX {} bytes", bytes.len()))
+        }
+        "RAW" => {
+            if let Some(err) = gate_err(p, Function::Midi, "RAW") {
+                return Some(err);
+            }
+            // Modo experto: inyecta bytes MIDI tal cual (el puente los
+            // reenvia por UDP, los adapta a Link y los re-emite en local).
+            let bytes = match parse_hex(&rest.join(""), 240) {
+                Ok(v) => v,
+                Err(e) => return Some(format!("ERR RAW {e} (uso: hex, ej. '90 3C 64')")),
+            };
+            p.process(now_micros(), &bytes);
+            Some(format!("OK RAW {} bytes", bytes.len()))
         }
         "CC" => {
             if let Some(err) = gate_err(p, Function::Cc, "CC") {
@@ -494,7 +618,8 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
             }
         }
         _ => Some(format!(
-            "ERR comando no valido: '{head}' (PING, SOURCE, BPM, PLAY, STOP, BEAT, DECK, NOTE, CC, VU, MTC)"
+            "ERR comando no valido: '{head}' (PING, SOURCE, BPM, PLAY, STOP, BEAT, DECK, \
+             NOTE, NOTEOFF, CC, VU, MTC, POLY, PITCH, PRESS, PROGRAM, SYSEX, RAW)"
         )),
     }
 }
@@ -516,6 +641,63 @@ fn gate_err(p: &Pipeline, f: Function, cmd: &str) -> Option<String> {
             f.name()
         ))
     }
+}
+
+/// Notas reservadas del protocolo interno del puente (deck, beat, bpm, play).
+fn is_protocol_key(key: u8) -> bool {
+    [0x30, 0x32, 0x34, 0x36, 0x37, 0x38].contains(&key)
+}
+
+/// Canal opcional al final de un comando: ausente -> 0.
+fn optional_channel(tok: Option<&str>) -> Result<u8, String> {
+    match tok {
+        None => Ok(0),
+        Some(t) => {
+            let v: u8 = t
+                .parse()
+                .map_err(|_| format!("canal no valido: '{t}'"))?;
+            if v > 15 {
+                return Err(format!("canal fuera de rango 0-15: {v}"));
+            }
+            Ok(v)
+        }
+    }
+}
+
+/// Entero con signo en rango (para PITCH: -8192..8191).
+fn i16_arg(tok: Option<&str>, label: &str, lo: i32, hi: i32) -> Result<i16, String> {
+    let raw = tok.ok_or_else(|| format!("falta {label}"))?;
+    let v: i32 = raw
+        .parse()
+        .map_err(|_| format!("{label} no valido: '{raw}'"))?;
+    if !(lo..=hi).contains(&v) {
+        return Err(format!("{label} fuera de rango {lo}-{hi}: {v}"));
+    }
+    Ok(v as i16)
+}
+
+/// Parsea hex con o sin separadores (`"F0 7E F7"`, `"f07ef7"`) a bytes.
+fn parse_hex(spec: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+    let clean: String = spec
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != ':' && *c != '-')
+        .collect();
+    if clean.is_empty() {
+        return Err("hex vacio".into());
+    }
+    if clean.len() % 2 != 0 {
+        return Err(format!("longitud impar: '{spec}'"));
+    }
+    if clean.len() / 2 > max_bytes {
+        return Err(format!("demasiado largo (max {max_bytes} bytes)"));
+    }
+    (0..clean.len())
+        .step_by(2)
+        .map(|i| {
+            u8::from_str_radix(&clean[i..i + 2], 16)
+                .map_err(|_| format!("hex invalido: '{spec}'"))
+        })
+        .collect()
 }
 
 /// Parsea `<0-127> [0-127] [canal 0-15]` para NOTE/CC/VU.

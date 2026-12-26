@@ -39,7 +39,9 @@ SETTEMPO, que no responde, por compatibilidad con `nc -u`):
 ```
 SOURCE mixxx | SOURCE manual [bpm,play...] | SOURCE?    toggle / consulta
 BPM 128 · PLAY · STOP · BEAT · DECK 0                    transporte y tempo
-NOTE 69 100 [canal] · CC 7 90 · VU 64 100 · MTC hh:mm:ss:ff
+NOTE 69 100 [canal] · NOTEOFF 69 [vel] · CC 7 90 · VU 64 100
+POLY 69 50 · PITCH <-8192..8191> · PRESS 90 · PROGRAM 42
+MTC hh:mm:ss:ff · SYSEX <hex> · RAW <hex>                todo el MIDI
 PING -> PONG
 ```
 

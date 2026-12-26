@@ -7,7 +7,7 @@ Un archivo por cosa: cómo usarlo y qué genera.
 | [mapping-mixxx.md](mapping-mixxx.md) | El mapping `MIDI for light` de Mixxx (qué mensajes emite) |
 | [midilink.md](midilink.md) | El binario Rust `midilink` (maestro y follower) |
 | [mensajes.md](mensajes.md) | Qué MIDI viaja por el puente y qué se filtra |
-| [source.md](source.md) | **Fuente de señales**: toggle Mixxx ↔ manual + emisión manual |
+| [source.md](source.md) | **Fuente de señales**: toggle Mixxx ↔ manual + emisión manual (todo el MIDI) |
 | [relay.md](relay.md) | Relay UDP → MIDI (`rana relay` y el shim) |
 | [set-tempo.md](set-tempo.md) | BPM manual (`rana set-tempo`) |
 | [servicios.md](servicios.md) | Arrancar/detener pc1 y pc2 |

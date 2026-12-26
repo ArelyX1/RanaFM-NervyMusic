@@ -12,7 +12,8 @@ from rana.source import SourceError, build_source_service
 app = typer.Typer(
     help=(
         "Fuente de las senales: conecta a Mixxx o emite manualmente "
-        "(note, cc, vu, mtc, play/stop, beat, bpm, deck)"
+        "(note, note-off, cc, vu, mtc, poly, pitch, press, program, sysex, "
+        "raw, play/stop, beat, bpm, deck)"
     ),
     no_args_is_help=True,
 )
@@ -149,6 +150,84 @@ def mtc(
     """Emite un MTC fullframe (sysex de tiempo) al puente."""
     _exec(ctx, lambda s: s.mtc(timecode))
     console.print(f"[green]OK[/green] MTC {timecode}")
+
+
+# -------------------------------------------------- todo el MIDI (manual)
+@app.command("note-off")
+def note_off(
+    ctx: typer.Context,
+    key: int = typer.Argument(..., help="Nota 0-127"),
+    vel: int = typer.Option(64, "--vel", "-v", help="Velocidad de release 0-127"),
+    channel: int = typer.Option(0, "--channel", "-c", help="Canal MIDI 0-15"),
+) -> None:
+    """Apaga una nota (0x80)."""
+    _exec(ctx, lambda s: s.note_off(key, vel, channel))
+    console.print(f"[green]OK[/green] NOTEOFF {key} {vel} canal {channel}")
+
+
+@app.command()
+def poly(
+    ctx: typer.Context,
+    key: int = typer.Argument(..., help="Nota 0-127"),
+    vel: int = typer.Argument(..., help="Presion 0-127"),
+    channel: int = typer.Option(0, "--channel", "-c", help="Canal MIDI 0-15"),
+) -> None:
+    """Polypressure sobre una nota (0xA0)."""
+    _exec(ctx, lambda s: s.poly(key, vel, channel))
+    console.print(f"[green]OK[/green] POLY {key}={vel} canal {channel}")
+
+
+@app.command()
+def pitch(
+    ctx: typer.Context,
+    value: int = typer.Argument(..., help="Pitch bend -8192..8191 (0 = centro)"),
+    channel: int = typer.Option(0, "--channel", "-c", help="Canal MIDI 0-15"),
+) -> None:
+    """Pitch bend al puente (0xE0)."""
+    _exec(ctx, lambda s: s.pitch_bend(value, channel))
+    console.print(f"[green]OK[/green] PITCH {value} canal {channel}")
+
+
+@app.command()
+def press(
+    ctx: typer.Context,
+    value: int = typer.Argument(..., help="Presion 0-127"),
+    channel: int = typer.Option(0, "--channel", "-c", help="Canal MIDI 0-15"),
+) -> None:
+    """Aftertouch de canal / channel pressure (0xD0)."""
+    _exec(ctx, lambda s: s.aftertouch(value, channel))
+    console.print(f"[green]OK[/green] PRESS {value} canal {channel}")
+
+
+@app.command()
+def program(
+    ctx: typer.Context,
+    value: int = typer.Argument(..., help="Programa 0-127"),
+    channel: int = typer.Option(0, "--channel", "-c", help="Canal MIDI 0-15"),
+) -> None:
+    """Program change (0xC0)."""
+    _exec(ctx, lambda s: s.program(value, channel))
+    console.print(f"[green]OK[/green] PROGRAM {value} canal {channel}")
+
+
+@app.command()
+def sysex(
+    ctx: typer.Context,
+    data: str = typer.Argument(..., help="SysEx en hex: F0 7E 7F 06 01 F7"),
+) -> None:
+    """SysEx arbitrario al puente (tiene que empezar por F0 y terminar en F7)."""
+    _exec(ctx, lambda s: s.sysex(data))
+    console.print(f"[green]OK[/green] SYSEX {data}")
+
+
+@app.command()
+def raw(
+    ctx: typer.Context,
+    data: str = typer.Argument(..., help="Bytes MIDI en hex: '90 3C 64'"),
+) -> None:
+    """Inyecta bytes MIDI crudos tal cual (modo experto)."""
+    _exec(ctx, lambda s: s.raw(data))
+    console.print(f"[green]OK[/green] RAW {data}")
 
 
 @app.command()
