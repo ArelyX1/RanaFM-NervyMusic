@@ -266,6 +266,8 @@ fn main() -> Result<()> {
         let mut last_auto_beat = Instant::now();
         let mut current_bpm: f64 = 120.0;
         let mut last_playing = false;
+        // Tempo ya logueado en modo follow (para registrar cambios de la sesion)
+        let mut last_logged_bpm: Option<f64> = None;
         loop {
             if !running_clock_clone.load(Ordering::SeqCst) {
                 break;
@@ -285,6 +287,20 @@ fn main() -> Result<()> {
                 // Transporte de la sesion (play/stop via Link start/stop sync)
                 let playing = state.is_playing();
                 link.commit_audio_session_state(&mut state);
+                // Modo FOLLOW: el tempo de la sesion lo pone el maestro (Link),
+                // asi que el cambio solo se ve al sonar. Lo registramos aqui:
+                // es el unico sitio donde un `rana tempo` del maestro deja
+                // rastro en el log del follower.
+                if p_clock.adapter.follow && bpm > 0.0 {
+                    match last_logged_bpm {
+                        None => last_logged_bpm = Some(bpm),
+                        Some(prev) if (bpm - prev).abs() > 0.3 => {
+                            last_logged_bpm = Some(bpm);
+                            info!(bpm = format!("{bpm:.1}"), funcion = "bpm", "Setting BPM");
+                        }
+                        _ => {}
+                    }
+                }
                 if playing != last_playing {
                     last_playing = playing;
                     last_auto_beat = now; // el primer beat manual llega tras un intervalo
