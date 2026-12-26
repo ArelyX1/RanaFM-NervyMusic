@@ -4,7 +4,7 @@
 
 No hay comando: esto es lo que circula por los cables cuando todo está corriendo.
 
-**Quién lo origina** lo decide el toggle de fuente (`ar3lyxl source ...`,
+**Quién lo origina** lo decide el toggle de fuente (`rana source ...`,
 ver [source.md](source.md)): por defecto **Mixxx**; en modo **manual** la
 entrada de Mixxx se ignora (total o por función: `manual bpm,play`) y las
 señales las emites tú — al mismo pipeline, así que viajan igual.

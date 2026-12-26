@@ -5,18 +5,18 @@ Arranca/detiene todos los procesos de un lado (maestro o follower) con el mismo 
 ## Uso
 
 ```bash
-python/.venv/bin/ar3lyxl services start pc1     # en PC1
-python/.venv/bin/ar3lyxl services start pc2     # en PC2
-python/.venv/bin/ar3lyxl services status        # qué hay corriendo
-python/.venv/bin/ar3lyxl services stop pc1      # apaga ese lado
-python/.venv/bin/ar3lyxl services stop pc2
+python/.venv/bin/rana services start pc1     # en PC1
+python/.venv/bin/rana services start pc2     # en PC2
+python/.venv/bin/rana services status        # qué hay corriendo
+python/.venv/bin/rana services stop pc1      # apaga ese lado
+python/.venv/bin/rana services stop pc2
 
 # fuente de las señales al arrancar (solo pc1; ver docs/source.md):
-python/.venv/bin/ar3lyxl services start pc1 --source manual
-python/.venv/bin/ar3lyxl services start pc1 --source manual --only bpm,play
+python/.venv/bin/rana services start pc1 --source manual
+python/.venv/bin/rana services start pc1 --source manual --only bpm,play
 
 # logs en nivel debug: beat, note, cc, vu, mtc (ver docs/logs.md):
-python/.venv/bin/ar3lyxl services start pc1 --debug
+python/.venv/bin/rana services start pc1 --debug
 ```
 
 ## Qué genera

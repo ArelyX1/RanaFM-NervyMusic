@@ -1,6 +1,6 @@
 # Variables de entorno `AR3LYXL_*`
 
-Todas son opcionales: los defaults ya apuntan a esta red. Se leen desde el entorno o desde un archivo `.env` en el directorio de trabajo. Definidas en `src/ar3lyxl/shared/config.py`.
+Todas son opcionales: los defaults ya apuntan a esta red. Se leen desde el entorno o desde un archivo `.env` en el directorio de trabajo. Definidas en `src/rana/shared/config.py`.
 
 ## Red
 
@@ -42,4 +42,4 @@ Todas son opcionales: los defaults ya apuntan a esta red. Se leen desde el entor
 | `AR3LYXL_DEPLOY_PASSWORD` | `elmomero123` |
 | `AR3LYXL_DEPLOY_REMOTE_DIR` | `~/Downloads/Repos` |
 
-Ejemplo: `AR3LYXL_PC2_HOST=192.168.100.99 ar3lyxl status`.
+Ejemplo: `AR3LYXL_PC2_HOST=192.168.100.99 rana status`.

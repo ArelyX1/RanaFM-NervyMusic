@@ -32,13 +32,13 @@ Funciones disponibles:
 ### Uso (CLI)
 
 ```bash
-python/.venv/bin/ar3lyxl source status
-python/.venv/bin/ar3lyxl source manual              # todo manual (Mixxx off)
-python/.venv/bin/ar3lyxl source manual bpm,play     # lista parcial
-python/.venv/bin/ar3lyxl source mixxx               # volver a Mixxx
+python/.venv/bin/rana source status
+python/.venv/bin/rana source manual              # todo manual (Mixxx off)
+python/.venv/bin/rana source manual bpm,play     # lista parcial
+python/.venv/bin/rana source mixxx               # volver a Mixxx
 
 # opciones --host/--port van antes del subcomando:
-python/.venv/bin/ar3lyxl source --port 9011 status
+python/.venv/bin/rana source --port 9011 status
 ```
 
 ### Uso (script legado, sin venv)
@@ -50,7 +50,7 @@ bash general/FUENTE.sh status            # o: FUENTE.sh manual [bpm,play] | mixx
 ### Uso (API Python)
 
 ```python
-from ar3lyxl.source import build_source_service
+from rana.source import build_source_service
 
 svc = build_source_service()                  # apunta al maestro (AR3LYXL_TEMPO_*)
 svc.state()                                   # -> SourceState(mode, funcs)
@@ -67,14 +67,14 @@ de PC1 y viajan por **UDP a las apps de PC2**.
 
 | Señal | CLI | API |
 |---|---|---|
-| Nota | `ar3lyxl source note 69 100 [-c 0]` | `svc.note(69, 100)` |
-| CC | `ar3lyxl source cc 7 90` | `svc.cc(7, 90)` |
-| VU | `ar3lyxl source vu 64 100` | `svc.vu(64, 100)` |
-| MTC | `ar3lyxl source mtc 00:01:23:04` | `svc.mtc("00:01:23:04")` |
-| Play/Stop | `ar3lyxl source play` / `stop` | `svc.play()` / `svc.stop()` |
-| Beat | `ar3lyxl source beat` | `svc.beat()` |
-| Deck | `ar3lyxl source deck 0` | `svc.deck(0)` |
-| BPM | `ar3lyxl source bpm 128` | `svc.bpm(128)` |
+| Nota | `rana source note 69 100 [-c 0]` | `svc.note(69, 100)` |
+| CC | `rana source cc 7 90` | `svc.cc(7, 90)` |
+| VU | `rana source vu 64 100` | `svc.vu(64, 100)` |
+| MTC | `rana source mtc 00:01:23:04` | `svc.mtc("00:01:23:04")` |
+| Play/Stop | `rana source play` / `stop` | `svc.play()` / `svc.stop()` |
+| Beat | `rana source beat` | `svc.beat()` |
+| Deck | `rana source deck 0` | `svc.deck(0)` |
+| BPM | `rana source bpm 128` | `svc.bpm(128)` |
 
 - `note` con velocidad `0` = note-off. Canales: `-c 0-15` (default 0).
 - `vu` solo acepta keys `0x40`–`0x6C` (64–108), como el mapping.
@@ -113,10 +113,10 @@ Link ven el compás avanzar aunque no exista Mixxx.
 
 - La lista se **reemplaza** en cada `source manual ...` (no se acumula).
 - El toggle se resetea a `mixxx` al reiniciar el servicio; para arrancar en
-  manual: `ar3lyxl services start pc1 --source manual [--only bpm,play]`.
+  manual: `rana services start pc1 --source manual [--only bpm,play]`.
 
 ## Requisitos
 
-- El maestro corriendo en PC1: `ar3lyxl services start pc1`.
+- El maestro corriendo en PC1: `rana services start pc1`.
 - Si no responde: `Error: sin respuesta de 192.168.100.14:9001 (¿está
   corriendo el maestro? ...)`.

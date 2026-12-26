@@ -11,7 +11,7 @@ bash general/INSTALAR_MIXXX_PC1.sh
 Luego en Mixxx: *Preferencias → Controladores → Link → "MIDI for light" → Aplicar*.
 
 Requisito: el puerto `Link` de midilink debe existir **antes** de abrir Mixxx
-(`ar3lyxl services start pc1` primero).
+(`rana services start pc1` primero).
 
 ## Qué genera (MIDI de salida, canal = setting `midi_channel`)
 

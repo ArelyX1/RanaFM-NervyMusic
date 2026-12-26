@@ -8,8 +8,8 @@ Un archivo por cosa: cómo usarlo y qué genera.
 | [midilink.md](midilink.md) | El binario Rust `midilink` (maestro y follower) |
 | [mensajes.md](mensajes.md) | Qué MIDI viaja por el puente y qué se filtra |
 | [source.md](source.md) | **Fuente de señales**: toggle Mixxx ↔ manual + emisión manual |
-| [relay.md](relay.md) | Relay UDP → MIDI (`ar3lyxl relay` y el shim) |
-| [set-tempo.md](set-tempo.md) | BPM manual (`ar3lyxl set-tempo`) |
+| [relay.md](relay.md) | Relay UDP → MIDI (`rana relay` y el shim) |
+| [set-tempo.md](set-tempo.md) | BPM manual (`rana set-tempo`) |
 | [servicios.md](servicios.md) | Arrancar/detener pc1 y pc2 |
 | [logs.md](logs.md) | Ver, filtrar por función, seguir, limpiar y rotar los logs |
 | [deploy.md](deploy.md) | Copiar el repo a PC2 |
@@ -20,17 +20,17 @@ Un archivo por cosa: cómo usarlo y qué genera.
 ## Flujo mínimo (los 3 comandos del día a día)
 
 ```bash
-python/.venv/bin/ar3lyxl services start pc1   # PC1: maestro
-python/.venv/bin/ar3lyxl services start pc2   # PC2: follower
-python/.venv/bin/ar3lyxl status               # ver que está corriendo
+python/.venv/bin/rana services start pc1   # PC1: maestro
+python/.venv/bin/rana services start pc2   # PC2: follower
+python/.venv/bin/rana status               # ver que está corriendo
 ```
 
 ## Sin Mixxx: fuente manual (toggle)
 
 ```bash
-python/.venv/bin/ar3lyxl source manual            # Mixxx off, todo manual
-python/.venv/bin/ar3lyxl source note 69 100       # emitir señales a mano
-python/.venv/bin/ar3lyxl source mixxx             # volver a Mixxx
+python/.venv/bin/rana source manual            # Mixxx off, todo manual
+python/.venv/bin/rana source note 69 100       # emitir señales a mano
+python/.venv/bin/rana source mixxx             # volver a Mixxx
 ```
 
 Detalle (lista de funciones, API, reglas): [source.md](source.md).

@@ -114,7 +114,7 @@ fn main() -> Result<()> {
     _ = dotenvy::dotenv();
 
     // ANSI solo si la salida es una terminal: en /tmp (via services) el log
-    // queda limpio para poder filtrarlo con `ar3lyxl logs show|grep`.
+    // queda limpio para poder filtrarlo con `rana logs show|grep`.
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::builder().with_default_directive(LevelFilter::INFO.into()).from_env()?)
         .with_ansi(std::io::stdout().is_terminal())

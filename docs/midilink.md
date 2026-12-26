@@ -7,7 +7,7 @@ Puente entre MIDI y Ableton Link. Dos modos: **maestro** (PC1, escucha Mixxx) y 
 ```bash
 # compilar (una vez o tras editar src/)
 cd pc1/midilink && cargo build --release
-cp target/release/midilink ../../pc2/midilink    # y/ar3lyxl deploy
+cp target/release/midilink ../../pc2/midilink    # y/rana deploy
 
 # MAESTRO (PC1)
 ./pc1/midilink/target/release/midilink --udp-target 192.168.100.10:5006 --ctl-port 9001
@@ -16,7 +16,7 @@ cp target/release/midilink ../../pc2/midilink    # y/ar3lyxl deploy
 ./pc2/midilink --follow
 ```
 
-Normalmente no se lanzan a mano: los arranca `ar3lyxl services start pc1|pc2`.
+Normalmente no se lanzan a mano: los arranca `rana services start pc1|pc2`.
 
 | Flag | Default | Qué hace |
 |---|---|---|

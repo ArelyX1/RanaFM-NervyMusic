@@ -3,8 +3,8 @@
 ## Uso
 
 ```bash
-python/.venv/bin/ar3lyxl status    # instantánea
-python/.venv/bin/ar3lyxl doctor    # chequeos con arreglo sugerido
+python/.venv/bin/rana status    # instantánea
+python/.venv/bin/rana doctor    # chequeos con arreglo sugerido
 ```
 
 ## Qué genera
@@ -20,10 +20,10 @@ python/.venv/bin/ar3lyxl doctor    # chequeos con arreglo sugerido
 | Check | Si falla sugiere |
 |---|---|
 | python / venv CLI | `pip install -e .` |
-| midilink PC1 / PC2 | `cargo build --release` / `ar3lyxl deploy` |
+| midilink PC1 / PC2 | `cargo build --release` / `rana deploy` |
 | mapping Mixxx | `bash general/INSTALAR_MIXXX_PC1.sh` |
-| /tmp tmpfs sin CAP_LOG | `ar3lyxl services start pc1\|pc2` |
-| logs cerca del tope | `ar3lyxl logs rotate` |
+| /tmp tmpfs sin CAP_LOG | `rana services start pc1\|pc2` |
+| logs cerca del tope | `rana logs rotate` |
 | ping PC1 / PC2 | revisar la LAN |
 | sshpass | `sudo apt install sshpass` |
 

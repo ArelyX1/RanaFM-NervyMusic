@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compatibilidad: delega en el paquete ar3lyxl (capacidad `relay`).
+"""Compatibilidad: delega en el paquete rana (capacidad `relay`).
 
 Misma interfaz que el script original (INICIAR_PC_B.sh la sigue usando):
     recv_midi_udp.py <puerto_udp> <puerto_midi_destino>
@@ -12,8 +12,8 @@ from pathlib import Path
 # El paquete vive en <repo>/src; permite correr sin instalar (python3 de sistema)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from ar3lyxl.relay import RelayOptions, build_relay  # noqa: E402
-from ar3lyxl.relay.adapters.mido_sink import MidiOpenError  # noqa: E402
+from rana.relay import RelayOptions, build_relay  # noqa: E402
+from rana.relay.adapters.mido_sink import MidiOpenError  # noqa: E402
 
 
 def main() -> int:

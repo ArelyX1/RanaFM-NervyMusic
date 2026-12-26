@@ -5,10 +5,10 @@ Escribe un BPM en la sesión Link del maestro sin necesidad de canción en Mixxx
 ## Uso
 
 ```bash
-python/.venv/bin/ar3lyxl set-tempo 194
-python/.venv/bin/ar3lyxl set-tempo 133.5 --host 192.168.100.14 --port 9001
-python/.venv/bin/ar3lyxl tempo 194            # alias corto
-python/.venv/bin/ar3lyxl source bpm 194       # igual, con confirmación (ver source.md)
+python/.venv/bin/rana set-tempo 194
+python/.venv/bin/rana set-tempo 133.5 --host 192.168.100.14 --port 9001
+python/.venv/bin/rana tempo 194            # alias corto
+python/.venv/bin/rana source bpm 194       # igual, con confirmación (ver source.md)
 
 # script legado (mismo efecto)
 bash general/SETTEMPO.sh 194 [host_pc1]

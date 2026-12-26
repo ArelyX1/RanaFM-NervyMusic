@@ -1,19 +1,19 @@
 # Relay UDP → MIDI (PC2)
 
-Recibe datagramas UDP con MIDI crudo (los que manda el maestro por el 5006) y los escribe en un puerto MIDI virtual. Implementado en `src/ar3lyxl/relay/`.
+Recibe datagramas UDP con MIDI crudo (los que manda el maestro por el 5006) y los escribe en un puerto MIDI virtual. Implementado en `src/rana/relay/`.
 
 ## Uso
 
 ```bash
 # CLI (con panel de estado en vivo; Ctrl+C para salir)
-python/.venv/bin/ar3lyxl relay
-python/.venv/bin/ar3lyxl relay --port 5006 --midi-out "MIDILink input:Link" --bind 0.0.0.0
+python/.venv/bin/rana relay
+python/.venv/bin/rana relay --port 5006 --midi-out "MIDILink input:Link" --bind 0.0.0.0
 
 # shim legado (python3 de sistema, sin venv; misma interfaz de siempre)
 python3 pc2/recv_midi_udp.py 5006 "MIDILink input:Link"
 ```
 
-Normalmente no se lanza a mano: lo arranca `ar3lyxl services start pc2`.
+Normalmente no se lanza a mano: lo arranca `rana services start pc2`.
 
 ## Qué genera
 
