@@ -8,14 +8,54 @@ Los tres logs viven en `/tmp` (tmpfs = RAM), por eso siempre llevan tope de **5 
 | `b` | `/tmp/midilink_b.log` | midilink follower (PC2) |
 | `udp` | `/tmp/midilink_udp_recv.log` | relay UDP→MIDI |
 
+## En qué PC corre cada comando
+
+No hay logs remotos: **cada equipo solo ve los suyos** (el `a` nunca aparece
+en PC2 ni el `b` en PC1).
+
+| PC | Rol | Logs que existen | Quién los escribe |
+|---|---|---|---|
+| **PC1** `ady-serv` | maestro: recibe Mixxx, manda Link y el UDP a los followers | **`a`** | `midilink` maestro (`rana services start pc1`) |
+| **PC2** `adyx-srvpc` | follower + relay UDP→MIDI | **`b`** y **`udp`** | `midilink --follow` y el relay (`rana services start pc2`) |
+
+```bash
+# ── PC1 (maestro): todo contra el log `a` ──────────────────────────
+rana logs                       # inventario: solo `a`
+rana logs follow a --note       # notas que salen del maestro (Mixxx o `rana source`)
+rana logs show a --bpm -n 100   # últimos cambios de tempo
+rana logs follow --note         # sin log = todos los de PC1 → sigue `a`
+rana logs grep --play           # busca en `a`
+
+# ── PC2 (follower): logs `b` y `udp` ───────────────────────────────
+rana logs                       # inventario: solo `b` y `udp`
+rana logs follow b --bpm        # tempo de la sesión Link recibido
+rana logs follow udp            # resumen del relay (cada 10 s, con funcion=)
+rana logs grep --note udp       # ¿llegaron notas por UDP desde PC1?
+rana logs follow --note         # sin log = todos los de PC2 → `b` y `udp`
+
+# Mal log para la PC → avisa en vez de quedarse colgado:
+rana logs follow a note         # en PC2: "log a no existe en esta PC
+                                #          (disponibles: b, udp)" + sugerencia
+```
+
+Comandos que dependen de la PC:
+
+| Comando | PC |
+|---|---|
+| `rana services start\|stop pc1` (`--source`, `--only`, `--debug`) | PC1 |
+| `rana source …` (`note`, `play`, `stop`, `bpm`, `vu`…), `rana set-tempo` (puerto de control 9001) | se emiten **hacia PC1** (funcionan desde cualquier equipo que alcance `AR3LYXL_CTL_HOST`) |
+| `rana services start\|stop pc2` (follower + relay) | PC2 |
+| `rana logs …` | ambos: cada uno los de su PC (ver tabla de arriba) |
+| `rana deploy` | de PC1 hacia PC2 |
+
 ## Uso
 
 ```bash
 python/.venv/bin/rana logs                 # inventario: tamaño y tope de cada uno
-python/.venv/bin/rana logs show b -n 100   # últimas 100 líneas de "b"
+python/.venv/bin/rana logs show b -n 100   # últimas 100 líneas de "b" (PC2)
 python/.venv/bin/rana logs follow b        # seguir en vivo (Ctrl+C sale)
-python/.venv/bin/rana logs clear           # vaciar todos (o: logs clear udp a)
-python/.venv/bin/rana logs rotate          # rotar todos (o: logs rotate b)
+python/.venv/bin/rana logs clear           # vaciar todos los de ESTA pc (o: logs clear udp a)
+python/.venv/bin/rana logs rotate          # rotar todos los de ESTA pc (o: logs rotate b)
 ```
 
 ### Log de cada función (flags y filtro)
@@ -25,13 +65,14 @@ en `show`, `follow` y `grep` (uno por función: `--note`, `--bpm`, `--cc`…):
 
 ```bash
 python/.venv/bin/rana logs funcs                    # índice de funciones
-python/.venv/bin/rana logs show a --bpm             # log de BPM
-python/.venv/bin/rana logs show a --note --cc       # varios: unión (OR)
-python/.venv/bin/rana logs show a --deck -n 100     # últimas 100 de deck
-python/.venv/bin/rana logs follow --note            # todos los logs, solo notas
-python/.venv/bin/rana logs follow b --play          # un log concreto
-python/.venv/bin/rana logs grep --vu                # buscar en todos los logs
-python/.venv/bin/rana logs grep --note udp          # flags + log concreto
+python/.venv/bin/rana logs show a --bpm             # (PC1) log de BPM
+python/.venv/bin/rana logs show a --note --cc       # (PC1) varios: unión (OR)
+python/.venv/bin/rana logs show a --deck -n 100     # (PC1) últimas 100 de deck
+python/.venv/bin/rana logs show b --bpm             # (PC2) tempo Link recibido
+python/.venv/bin/rana logs follow --note            # (ambas) todos los logs de ESTA PC, solo notas
+python/.venv/bin/rana logs follow b --play          # (PC2) un log concreto
+python/.venv/bin/rana logs grep --vu                # (ambas) busca en los logs de ESTA PC
+python/.venv/bin/rana logs grep --note udp          # (PC2) flags + log concreto
 ```
 
 También sigue valiendo el **filtro de texto libre** (subcadena, sin distinguir
@@ -39,11 +80,11 @@ mayúsculas: sirve `bpm`, `Setting BPM` o `funcion=bpm`), y se puede combinar
 con los flags (el texto se aplica **después**, en AND):
 
 ```bash
-python/.venv/bin/rana logs show a bpm               # texto solo
-python/.venv/bin/rana logs follow a beat            # beats en vivo (sin log = todos)
-python/.venv/bin/rana logs grep funcion=deck        # buscar en todos los logs
-python/.venv/bin/rana logs grep "Transport" udp     # texto libre, log concreto
-python/.venv/bin/rana logs show a --note "vel=101"  # flag OR + texto AND
+python/.venv/bin/rana logs show a bpm               # (PC1) texto solo
+python/.venv/bin/rana logs follow a beat            # (PC1) beats en vivo
+python/.venv/bin/rana logs grep funcion=deck        # (ambas) en los logs de ESTA PC
+python/.venv/bin/rana logs grep "Transport" udp     # (PC2) texto libre, log concreto
+python/.venv/bin/rana logs show a --note "vel=101"  # (PC1) flag OR + texto AND
 ```
 
 - Varios flags a la vez = **unión** (`--note --cc` muestra las dos funciones).
