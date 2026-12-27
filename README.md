@@ -1,4 +1,8 @@
-# AR3LYXL — Bridge Mixxx → Ableton Link → MIDI
+# RanaFM-NervyMusic — Bridge Mixxx → Ableton Link → MIDI
+
+> Repo: **https://github.com/ArelyX1/RanaFM-NervyMusic** (antes `AR3LYXl-soft`).
+> El nombre interno del proyecto sigue siendo `AR3LYXL` (prefijo de las
+> variables `AR3LYXL_*` y de las carpetas locales).
 
 PC1 manda el tempo de Mixxx a PC2 por Ableton Link y UDP. PC2 sigue ese tempo y lo reparte a todos tus programas (synth, Strudel, PD, Carla, Chataigne) como MIDI Clock / Link — y ahora también **todo el MIDI crudo**: notes, CC, VU, MTC, play/stop.
 
@@ -127,7 +131,7 @@ manual la entrada de Mixxx se ignora y las señales las mandas tú.
 - **Logs**: los scripts de inicio muestran los logs **en vivo en la terminal** y además los guardan en `/tmp/midilink_a.log`, `/tmp/midilink_b.log`, `/tmp/midilink_udp_recv.log` (tmpfs = RAM: se truncan/rotan al iniciar y `CAP_LOG.sh` los limita a 5 MB en caliente). **Cada PC solo ve los suyos**: `a` en PC1, `b` y `udp` en PC2. Las señales (note, cc, vu, mtc, beat…) se loguean a nivel `INFO` con **tope de 1 línea por segundo y tag**, y el relay imprime un resumen cada 10 s con su tag `funcion=`. **Cada línea lleva tag `funcion=`** (fuente, bpm, play, deck, beat, note, cc, vu, mtc…) y cada función es un **flag** en `show`/`follow`/`grep`: `rana logs show a --bpm` / `logs follow --note` / `logs grep --cc` / `logs funcs` (índice); también vale texto libre (`logs show a bpm`) y `services start pc1 --debug` añade el detalle fuera del tope ([guía](docs/logs.md) con los comandos por PC).
 - **PC2 NO reenvía UDP** (`--follow`): evita el bucle `midilink → UDP → recv → midilink`.
 - **Relay**: migrado al paquete (`src/rana/relay/`); `pc2/recv_midi_udp.py` es un shim con la misma interfaz que sigue corriendo con la python3 de sistema (solo `mido`).
-- **Recompilar** (si editas `pc1/midilink/src/*.rs`): `cd pc1/midilink && cargo build --release`, y copiar `target/release/midilink` a `pc2/midilink` + `DEPLOY_PC_B.sh`.
+- **Recompilar** (si editas `pc1/midilink/src/*.rs`): `cd pc1/midilink && cargo build --release`, y copiar `target/release/midilink` a `pc2/midilink` **antes** de `DEPLOY_PC_B.sh` / `rana deploy` (el deploy solo copia, no compila; ver [docs/deploy.md](docs/deploy.md)).
 
 ## Solución rápida
 - **`rana doctor`** primero: revisa venv, binarios, mapping, `/tmp`, red y herramientas con el arreglo sugerido.

@@ -24,12 +24,41 @@ bash general/DEPLOY_PC_B.sh [host]
 Si falta la configuración, la CLI imprime `Config: …` (con el arreglo) y sale
 con **exit 2**.
 
+## Antes de deployar: compilar Rust
+
+`rana deploy` **copia tal cual lo que hay en disco local**: no compila nada.
+El binario que usa PC2 es `pc2/midilink` (está commiteado en el repo), así que
+si cambiaste `pc1/midilink/src/*.rs` hay que regenerarlo **antes** del deploy:
+
+```bash
+cd pc1/midilink && cargo build --release       # 1) compilar en PC A
+cp target/release/midilink ../../pc2/midilink  # 2) sincronizar el binario de PC2
+cd ../.. && git add pc2/midilink               # 3) commitearlo (opcional, pero
+git commit -m "pc2: sincroniza binario"        #     así `git pull` en PC2 también lo trae)
+python/.venv/bin/rana deploy                   # 4) copiar a PC B
+```
+
+- **Sin ese paso PC2 sigue corriendo el binario viejo**: el deploy solo copia
+  archivos, `cargo` no se ejecuta en la remota.
+- `rana doctor` lo detecta: el check `midilink PC2` sale en **warn**
+  `binario de PC2 desactualizado respecto a PC1` (compara fechas de
+  `pc1/midilink/target/release/midilink` y `pc2/midilink`) con el fix
+  `rana deploy (o bash general/DEPLOY_PC_B.sh)` — pero el paso de `cargo` y el
+  `cp` siguen siendo tuyos, previo al deploy.
+- Si PC2 no tiene el binario, el check sale en **fail** con
+  fix `cd pc1/midilink && cargo build --release`.
+- Compilar en PC B solo tiene sentido si allí editas Rust (necesita el
+  toolchain: `curl https://sh.rustup.rs | sh`); lo normal es compilar en PC A
+  y copiar.
+- Solo Python (`src/rana`, docs, scripts): no tocas Rust, con `git pull` o
+  `rana deploy` basta (la instalación del venv es *editable*).
+
 ## Qué genera
 
 Tabla de pasos en pantalla:
 
 1. **crear directorio remoto** — `ssh … mkdir -p ~/Downloads/Repos` (usuario `AR3LYXL_DEPLOY_USER`, auth con `sshpass` y `AR3LYXL_DEPLOY_PASSWORD`).
-2. **copiar repo → …** — `scp -r` de este repo a `~/Downloads/Repos/` (queda `~/Downloads/Repos/AR3LYXL`).
+2. **copiar repo → …** — `scp -r` de este repo a `~/Downloads/Repos/` (queda `~/Downloads/Repos/AR3LYXL`: el nombre de la carpeta remota es el de **esta** carpeta local, si la renombras cambia también allí).
 3. **preparar venv remoto** (no crítico) — crea `python/.venv` en el follower y `pip install -e .`, para que `rana` funcione allí.
 
 Resultado:

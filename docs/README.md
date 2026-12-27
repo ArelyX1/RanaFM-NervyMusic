@@ -1,4 +1,4 @@
-# Docs — uso de AR3LYXL
+# Docs — uso de RanaFM-NervyMusic (AR3LYXL)
 
 Un archivo por cosa: cómo usarlo y qué genera.
 
