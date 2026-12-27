@@ -38,8 +38,20 @@ class LogService:
     def entries(self) -> list[LogEntry]:
         return self._store.entries()
 
+    def existing(self) -> list[str]:
+        """Logs cuyo archivo existe en ESTA PC.
+
+        En PC1 vive `a` (maestro); en PC2 viven `b` y `udp` (follower+relay).
+        Sirve para no dejar colgado un `logs follow` apuntando a un log que
+        nunca va a existir en esta maquina.
+        """
+        return [e.name for e in self.entries() if e.exists]
+
     def tail(
-        self, name: str, max_lines: int = 50, pattern: str | None = None
+        self,
+        name: str,
+        max_lines: int = 50,
+        pattern: str | list[str] | None = None,
     ) -> list[str]:
         """Ultimas ``max_lines`` lineas; con patron, las ultimas coincidencias.
 
@@ -53,7 +65,9 @@ class LogService:
         hits = [ln for ln in scanned if matches(ln, pattern)]
         return hits[-max_lines:]
 
-    def follow(self, name: str, pattern: str | None = None) -> Iterator[str]:
+    def follow(
+        self, name: str, pattern: str | list[str] | None = None
+    ) -> Iterator[str]:
         """Lineas nuevas en vivo; con patron, solo las que coinciden."""
         (ok,) = self.resolve([name])
         for line in self._store.iter_follow(ok):
@@ -61,17 +75,27 @@ class LogService:
                 yield line
 
     def grep(
-        self, pattern: str, names: list[str] | None = None
+        self, pattern: str | list[str], names: list[str] | None = None
     ) -> list[tuple[str, str]]:
         """Coincidencias de ``pattern`` en los logs indicados (o en todos).
 
         Recorre el archivo completo y devuelve ``(nombre_log, linea)``.
+        Una lista de patrones se une con OR (flags multiples).
         """
-        if not pattern or not pattern.strip():
+        if not pattern or (
+            isinstance(pattern, str) and not pattern.strip()
+        ) or (
+            isinstance(pattern, list) and not any(p.strip() for p in pattern)
+        ):
             raise LogError("patron de busqueda vacio")
+        pat: str | list[str] = (
+            pattern.strip()
+            if isinstance(pattern, str)
+            else [p.strip() for p in pattern]
+        )
         result: list[tuple[str, str]] = []
         for name in self.resolve(names):
-            for line in self._store.grep(name, pattern.strip()):
+            for line in self._store.grep(name, pat):
                 result.append((name, line))
         return result
 

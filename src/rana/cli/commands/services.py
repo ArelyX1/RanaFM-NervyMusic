@@ -26,7 +26,7 @@ def start(
     debug: bool = typer.Option(
         False,
         "--debug",
-        help="RUST_LOG=midilink=debug: loguea beat, note, cc, vu, mtc (ver logs funcs)",
+        help="RUST_LOG=midilink=debug: detalle extra de beat, note, cc, vu, mtc (ver logs funcs)",
     ),
 ) -> None:
     """Arranca los servicios del lado indicado (mismo flujo que INICIAR_PC_*.sh)."""

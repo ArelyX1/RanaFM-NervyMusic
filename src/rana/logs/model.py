@@ -50,17 +50,17 @@ LOG_FUNCS: tuple[FuncLog, ...] = (
     FuncLog("bpm", "info", "Setting BPM (mixxx, beats, manual, set-tempo)"),
     FuncLog("play", "info", "transporte: play/stop y MIDI Start/Stop 0xFA/0xFC"),
     FuncLog("deck", "info", "cambio de deck activo (nota 0x30)"),
-    FuncLog("beat", "debug", "beats: nota 0x32, BEAT manual y auto-beat"),
-    FuncLog("note", "debug", "notas musicales y note-off hacia el puente"),
-    FuncLog("cc", "debug", "control change"),
-    FuncLog("vu", "debug", "niveles VU (notas 0x40-0x6C)"),
-    FuncLog("mtc", "debug", "sysex MTC / timecode"),
-    FuncLog("sysex", "debug", "sysex que no es MTC"),
-    FuncLog("poly", "debug", "polypressure manual (0xA0)"),
-    FuncLog("pitch", "debug", "pitch bend manual (0xE0)"),
-    FuncLog("press", "debug", "aftertouch de canal manual (0xD0)"),
-    FuncLog("program", "debug", "program change manual (0xC0)"),
-    FuncLog("raw", "debug", "bytes MIDI crudos inyectados (RAW)"),
+    FuncLog("beat", "info", "beats: nota 0x32, BEAT manual y auto-beat (max 1/s)"),
+    FuncLog("note", "info", "notas y note-off hacia el puente (max 1/s)"),
+    FuncLog("cc", "info", "control change (max 1/s)"),
+    FuncLog("vu", "info", "niveles VU notas 0x40-0x6C (max 1/s)"),
+    FuncLog("mtc", "info", "sysex MTC / timecode (max 1/s)"),
+    FuncLog("sysex", "info", "sysex que no es MTC (max 1/s)"),
+    FuncLog("poly", "info", "polypressure manual (0xA0) (max 1/s)"),
+    FuncLog("pitch", "info", "pitch bend manual (0xE0) (max 1/s)"),
+    FuncLog("press", "info", "aftertouch de canal manual (0xD0) (max 1/s)"),
+    FuncLog("program", "info", "program change manual (0xC0) (max 1/s)"),
+    FuncLog("raw", "info", "bytes MIDI crudos inyectados (RAW)"),
 )
 
 
@@ -77,15 +77,21 @@ def normalize(line: str) -> str:
     return _FIELD_RE.sub(r"\1=\2", strip_ansi(line))
 
 
-def matches(line: str, pattern: str | None) -> bool:
+def matches(line: str, pattern: str | list[str] | None) -> bool:
     """Filtro por funcion: subcadena sin distincion de mayusculas.
 
     ``None``/vacio -> todo pasa. Con patron pasa solo la linea que lo
     contiene (p.ej. ``bpm`` casan ``funcion=bpm`` y ``Setting BPM``).
+
+    Una lista de patrones es una union (OR): sirve para los flags
+    multiples ``logs show a --note --cc``.
     """
     if not pattern:
         return True
-    return pattern.lower() in normalize(line).lower()
+    norm = normalize(line).lower()
+    if isinstance(pattern, str):
+        return pattern.lower() in norm
+    return any(p.lower() in norm for p in pattern if p)
 
 
 def human_size(num: float) -> str:

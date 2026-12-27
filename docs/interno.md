@@ -191,12 +191,17 @@ Los valores de red no tienen default: si faltan, `require_*` lanza
 - Todo el logging vive en `/tmp` = **tmpfs** (RAM, no disco), y cada archivo
   está limitado a **5 MB**: `CAP_LOG.sh` recorta cada 60 s mientras los
   servicios corren, `rana logs rotate` a mano.
-- `midilink` solo hace `info` cuando **algo cambia** (tempo, transporte,
-  deck, fuente); el detalle por mensaje es `debug`
-  (`services start pc1 --debug` → `RUST_LOG=midilink=debug`).
-- El relay imprime un resumen cada 10 s en vez de una línea por mensaje.
-- **Cada línea lleva `funcion=<tag>`** para filtrar: `rana logs show a bpm`,
-  `logs follow a deck`, `logs grep funcion=note`, índice en `logs funcs`.
+- `midilink` hace `info` cuando **algo cambia** (tempo, transporte, deck,
+  fuente) y también en cada señal (note, cc, vu, mtc…), con **tope de 1 línea
+  por segundo y tag** para que `/tmp` no crezca; `--debug`
+  (`services start pc1 --debug` → `RUST_LOG=midilink=debug`) añade el detalle
+  que se queda fuera del tope. Los comandos manuales del puerto de control se
+  loguean siempre, sin tope.
+- El relay imprime un resumen cada 10 s en vez de una línea por mensaje, con el
+  tag `funcion=` del último mensaje recibido.
+- **Cada línea lleva `funcion=<tag>`** para filtrar, y cada función es un flag
+  en `show`/`follow`/`grep`: `rana logs show a --bpm`, `logs follow --note`,
+  `logs grep funcion=note`, índice en `logs funcs`.
 
 Detalle en [logs.md](logs.md).
 
@@ -213,6 +218,16 @@ Los scripts legados (`general/INICIAR_*.sh`, `SETTEMPO.sh`, `FUENTE.sh`)
 son envoltorios que cargan `.env` y llaman a lo mismo; equivalencia en
 [scripts-legados.md](scripts-legados.md).
 
+## Pruebas
+
+No hay pytest: cada archivo es un script suelto que sale con exit 1 si algo
+falla (usa los logs de prueba `/tmp/rana_test_*.log`, no toca los reales).
+
+```bash
+python/.venv/bin/python tests/test_logs_flags.py   # filtros y flags --funcion en show/follow/grep
+python/.venv/bin/python tests/test_e2e_info.py     # binario real: CTL, bytes UDP, niveles y tope de log
+```
+
 ## Mapa de archivos
 
 ```
@@ -220,6 +235,7 @@ AR3LYXL/
 ├── .env.example        # plantilla de configuración (commiteada)
 ├── .env                # tu config real (ignorado por git)
 ├── src/rana/           # paquete Python (ver arriba)
+├── tests/              # regresión (scripts sueltos, ver arriba)
 ├── pc1/midilink/       # binario Rust (maestro + follower)
 ├── pc2/midilink        # binario compilado para PC2
 ├── pc2/recv_midi_udp.py# shim del relay (delega en rana.relay)

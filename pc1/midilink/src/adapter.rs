@@ -2,7 +2,17 @@ use anyhow::{Context, Result};
 use midly::{live::LiveEvent, MidiMessage};
 use rusty_link::{AblLink, SessionState};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tracing::{debug, info, trace, warn};
+
+/// Tags de eventos MIDI que se loguean a nivel INFO con tope de 1 linea por
+/// segundo y tag. VU y MTC llegan a decenas de Hz: sin este tope llenarian
+/// /tmp (tmpfs = RAM) en sesiones de horas. Los comandos manuales del puerto
+/// de control (`force`) saltan el tope para que el usuario siempre vea lo que
+/// mando.
+const INFO_EVENT_TAGS: [&str; 10] = [
+    "note", "cc", "beat", "vu", "mtc", "sysex", "poly", "pitch", "press", "program",
+];
 
 #[derive(Clone)]
 pub struct LinkAdapter {
@@ -15,6 +25,8 @@ pub struct LinkAdapter {
     last_logged_bpm: Arc<Mutex<f64>>,
     pending_hi: Arc<Mutex<u8>>,
     beat_count: Arc<Mutex<u64>>,
+    /// Instante del ultimo log INFO de cada tag de `INFO_EVENT_TAGS`.
+    info_gate: Arc<Mutex<[Option<Instant>; 10]>>,
 }
 
 impl LinkAdapter {
@@ -47,6 +59,31 @@ impl LinkAdapter {
             last_logged_bpm: Arc::new(Mutex::new(0.0)),
             pending_hi: Arc::new(Mutex::new(0)),
             beat_count: Arc::new(Mutex::new(0)),
+            info_gate: Arc::new(Mutex::new([None; 10])),
+        }
+    }
+
+    /// True si toca loguear este tag a nivel INFO (max 1 linea/segundo/tag).
+    ///
+    /// `force` (comandos manuales del puerto de control) sale del tope: lo que
+    /// manda el usuario tiene que verse siempre en el log.
+    fn allow_info(&self, tag: &str, force: bool) -> bool {
+        let Some(i) = INFO_EVENT_TAGS.iter().position(|t| *t == tag) else {
+            return true; // tag sin tope
+        };
+        if force {
+            return true;
+        }
+        let Ok(mut gate) = self.info_gate.lock() else {
+            return true;
+        };
+        let now = Instant::now();
+        match gate[i] {
+            Some(prev) if now.duration_since(prev) < Duration::from_secs(1) => false,
+            _ => {
+                gate[i] = Some(now);
+                true
+            }
         }
     }
 
@@ -55,7 +92,7 @@ impl LinkAdapter {
     /// (`&self`: el adaptador se comparte entre el callback de entrada, el
     /// hilo de control UDP y el generador de reloj; todo su estado vive
     /// detras de `Arc<Mutex<..>>`.)
-    pub fn handle_raw_event(&self, stamp: u64, raw: &[u8]) -> Result<()> {
+    pub fn handle_raw_event(&self, stamp: u64, raw: &[u8], force: bool) -> Result<()> {
         // SysEx: tag por funcion para poder filtrar el log (`logs show a mtc`).
         // MTC fullframe: F0 7F 7F 01 01 hh mn ss fr F7.
         if raw.first() == Some(&0xF0) {
@@ -64,14 +101,19 @@ impl LinkAdapter {
                 && raw[2] == 0x7F
                 && raw[3] == 0x01
                 && raw[4] == 0x01;
-            debug!(len = raw.len(), funcion = if mtc { "mtc" } else { "sysex" }, "SysEx");
+            let tag = if mtc { "mtc" } else { "sysex" };
+            if self.allow_info(tag, force) {
+                info!(len = raw.len(), funcion = tag, "SysEx");
+            } else {
+                debug!(len = raw.len(), funcion = tag, "SysEx");
+            }
         }
         let event = LiveEvent::parse(raw).context("Could not parse MIDI event")?;
-        self.handle_event(stamp, event)
+        self.handle_event(stamp, event, force)
     }
 
     /// Handles an incoming MIDI event.
-    pub fn handle_event(&self, stamp: u64, event: LiveEvent) -> Result<()> {
+    pub fn handle_event(&self, stamp: u64, event: LiveEvent, force: bool) -> Result<()> {
         trace!(?event, "Handling");
         match event {
             LiveEvent::Midi { channel: _, message: MidiMessage::NoteOn { key, vel } } => {
@@ -93,7 +135,11 @@ impl LinkAdapter {
                             *last_bpm = bpm;
                             info!(bpm = format!("{:.1}", bpm), funcion = "bpm", "Setting BPM");
                         }
-                        debug!(stamp = %stamp, funcion = "beat", "Setting beat");
+                        if self.allow_info("beat", force) {
+                            info!(stamp = %stamp, funcion = "beat", "Setting beat");
+                        } else {
+                            debug!(stamp = %stamp, funcion = "beat", "Setting beat");
+                        }
                     }
                     return Ok(());
                 }
@@ -156,7 +202,11 @@ impl LinkAdapter {
                             self.log_bpm(bpm, "beat");
                             self.update_state(|state| state.set_tempo(bpm, stamp as i64));
                         }
-                        debug!(stamp = %stamp, funcion = "beat", "Setting beat");
+                        if self.allow_info("beat", force) {
+                            info!(stamp = %stamp, funcion = "beat", "Setting beat");
+                        } else {
+                            debug!(stamp = %stamp, funcion = "beat", "Setting beat");
+                        }
                         self.update_state(|state| state.force_beat_at_time(beat, stamp, quantum));
                     },
                     // BPM
@@ -204,12 +254,18 @@ impl LinkAdapter {
                         let deck = vel.as_int().saturating_sub(100);
                         info!(deck, funcion = "deck", "Deck change");
                     },
-                    // Notas: VU (0x40-0x6C) y notas musicales. Van a DEBUG
-                    // (pueden ir a decenas de Hz; /tmp es tmpfs = RAM).
+                    // Notas: VU (0x40-0x6C) y notas musicales. INFO con tope
+                    // de 1 linea/seg para verlas sin --debug sin llenar /tmp.
                     _ => {
                         let k = key.as_int();
                         if (0x40..=0x6C).contains(&k) {
-                            debug!(key = k, vel = vel.as_int(), funcion = "vu", "VU");
+                            if self.allow_info("vu", force) {
+                                info!(key = k, vel = vel.as_int(), funcion = "vu", "VU");
+                            } else {
+                                debug!(key = k, vel = vel.as_int(), funcion = "vu", "VU");
+                            }
+                        } else if self.allow_info("note", force) {
+                            info!(key = k, vel = vel.as_int(), funcion = "note", "Nota");
                         } else {
                             debug!(key = k, vel = vel.as_int(), funcion = "note", "Nota");
                         }
@@ -218,18 +274,68 @@ impl LinkAdapter {
             },
             // Control change (CC): solo se observa (reenvio automatico).
             LiveEvent::Midi { channel: _, message: MidiMessage::Controller { controller, value } } => {
-                debug!(
-                    controller = controller.as_int(),
-                    value = value.as_int(),
-                    funcion = "cc",
-                    "CC"
-                );
+                if self.allow_info("cc", force) {
+                    info!(
+                        controller = controller.as_int(),
+                        value = value.as_int(),
+                        funcion = "cc",
+                        "CC"
+                    );
+                } else {
+                    debug!(
+                        controller = controller.as_int(),
+                        value = value.as_int(),
+                        funcion = "cc",
+                        "CC"
+                    );
+                }
+            },
+            // Polypressure (0xA0): modifica la velocidad de una nota.
+            LiveEvent::Midi { channel: _, message: MidiMessage::Aftertouch { key, vel } } => {
+                let (k, v) = (key.as_int(), vel.as_int());
+                if self.allow_info("poly", force) {
+                    info!(key = k, vel = v, funcion = "poly", "Poly aftertouch");
+                } else {
+                    debug!(key = k, vel = v, funcion = "poly", "Poly aftertouch");
+                }
+            },
+            // Aftertouch de canal / channel pressure (0xD0).
+            LiveEvent::Midi { channel: _, message: MidiMessage::ChannelAftertouch { vel } } => {
+                let v = vel.as_int();
+                if self.allow_info("press", force) {
+                    info!(vel = v, funcion = "press", "Channel aftertouch");
+                } else {
+                    debug!(vel = v, funcion = "press", "Channel aftertouch");
+                }
+            },
+            // Pitch bend (0xE0).
+            LiveEvent::Midi { channel: _, message: MidiMessage::PitchBend { bend } } => {
+                let b = bend.as_int();
+                if self.allow_info("pitch", force) {
+                    info!(bend = b, funcion = "pitch", "Pitch bend");
+                } else {
+                    debug!(bend = b, funcion = "pitch", "Pitch bend");
+                }
+            },
+            // Program change (0xC0).
+            LiveEvent::Midi { channel: _, message: MidiMessage::ProgramChange { program } } => {
+                let p = program.as_int();
+                if self.allow_info("program", force) {
+                    info!(program = p, funcion = "program", "Program change");
+                } else {
+                    debug!(program = p, funcion = "program", "Program change");
+                }
             },
             // Stop por note-off (por si el emisor no usa note-on con vel 0)
-            LiveEvent::Midi { channel: _, message: MidiMessage::NoteOff { key, .. } } => {
-                if key.as_int() == 0x38 && !self.follow {
+            LiveEvent::Midi { channel: _, message: MidiMessage::NoteOff { key, vel } } => {
+                let k = key.as_int();
+                if k == 0x38 && !self.follow {
                     info!(playing = false, funcion = "play", "Transport set (MIDI in)");
                     self.update_state(|state| state.set_is_playing(false, stamp));
+                } else if self.allow_info("note", force) {
+                    info!(key = k, vel = vel.as_int(), funcion = "note", "Nota off");
+                } else {
+                    debug!(key = k, vel = vel.as_int(), funcion = "note", "Nota off");
                 }
             },
             _ => debug!(?event, "Ignoring MIDI event"),
@@ -264,7 +370,7 @@ impl LinkAdapter {
     ///
     /// Lo usan el comando `BEAT` del puerto de control y el auto-beat del
     /// generador de reloj cuando la fuente es manual.
-    pub fn manual_beat_tick(&self, stamp: u64) {
+    pub fn manual_beat_tick(&self, stamp: u64, force: bool) {
         let quantum = 4.0;
         let beat = {
             let mut cnt = self.beat_count.lock().unwrap();
@@ -272,7 +378,11 @@ impl LinkAdapter {
             *cnt += 1;
             b
         };
-        debug!(beat, funcion = "beat", "Manual beat");
+        if self.allow_info("beat", force) {
+            info!(beat, funcion = "beat", "Manual beat");
+        } else {
+            debug!(beat, funcion = "beat", "Manual beat");
+        }
         self.update_state(|state| state.force_beat_at_time(beat, stamp, quantum));
     }
 

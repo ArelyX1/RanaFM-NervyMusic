@@ -109,7 +109,7 @@ class LifecycleService:
             )
         )
         if debug:
-            report.notes.append("RUST_LOG=midilink=debug (logs de beat/note/cc/vu/mtc)")
+            report.notes.append("RUST_LOG=midilink=debug (detalle extra de beat/note/cc/vu/mtc)")
         time.sleep(2)
 
         pid = self._spawn_cap_log([s.log_a])

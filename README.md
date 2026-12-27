@@ -94,9 +94,9 @@ python/.venv/bin/rana --help
 | `rana relay` | Relay UDP→MIDI en vivo con panel de estado (`--port`, `--midi-out`, `--bind`) |
 | `rana set-tempo <bpm>` (alias `tempo`) | Escribe el BPM en la sesión Link del maestro |
 | `rana source ...` | **Toggle Mixxx ↔ manual** + emisión: `manual [lista]`, `mixxx`, `status`, `note`, `cc`, `vu`, `mtc`, `play`, `stop`, `beat`, `deck`, `bpm` ([guía](docs/source.md)) |
-| `rana services start\|stop pc1\|pc2` | Arranca/detiene midilink + relay + CAP_LOG (mismo flujo que `INICIAR_*`); en pc1 acepta `--source manual [--only bpm,play]` y `--debug` (logs de beat/note/cc/vu/mtc) |
+| `rana services start\|stop pc1\|pc2` | Arranca/detiene midilink + relay + CAP_LOG (mismo flujo que `INICIAR_*`); en pc1 acepta `--source manual [--only bpm,play]` y `--debug` (detalle extra de beat/note/cc/vu/mtc) |
 | `rana services status` | Procesos vivos por lado |
-| `rana logs [list\|show\|follow\|grep\|funcs\|clear\|rotate]` | Los tres logs de `/tmp` con tope de 5 MB; `show/follow` aceptan filtro por función (`logs show a bpm`) y `grep` busca en todos ([guía](docs/logs.md)) |
+| `rana logs [list\|show\|follow\|grep\|funcs\|clear\|rotate]` | Los tres logs de `/tmp` con tope de 5 MB; `show/follow/grep` aceptan **flag por función** (`logs show a --bpm`, `logs follow --note`, `logs grep --cc`) además de texto libre (`logs show a bpm`) ([guía](docs/logs.md)) |
 | `rana deploy [--host]` | Copia el repo a un follower (host de `.env` o `--host`) + prepara el venv remoto (sshpass/scp) |
 | `rana status` | Procesos, puertos UDP, tamaño de logs y ping |
 | `rana doctor` | Diagnóstico con sugerencias (exit 1 si hay FAIL) |
@@ -124,7 +124,7 @@ manual la entrada de Mixxx se ignora y las señales las mandas tú.
 - **Puertos**: UDP `5006` (MIDI crudo PC1→PC2), UDP `9001` (SETTEMPO→PC1), puertos ALSA virtuales `MIDILink input/output:Link`.
 - **BPM exacto sin límite**: Mixxx envía `0x36`/`0x37` (BPM×10 en 2 bytes, resolución 0.1, hasta ~409 BPM). Fallback: `0x34` (≤177 BPM) o intervalo entre beats con EMA.
 - **MIDI Clock**: generador interno de 24 PPQN (`0xFA`/`0xF8`/`0xFC`) en `MIDILink output:Link`, sincronizado al tempo Link; consulta Link a 100 Hz (no a 10 kHz) y emite `0xFA`/`0xFC` cuando cambia el transporte.
-- **Logs**: los scripts de inicio muestran los logs **en vivo en la terminal** y además los guardan en `/tmp/midilink_a.log`, `/tmp/midilink_b.log`, `/tmp/midilink_udp_recv.log` (tmpfs = RAM: se truncan/rotan al iniciar y `CAP_LOG.sh` los limita a 5 MB en caliente). El log de BPM/beat solo es `INFO` cuando cambia el tempo (el resto es `DEBUG`); el relay imprime un resumen cada 10 s en vez de una línea por mensaje. **Cada línea lleva tag `funcion=`** (bpm, play, deck, beat, note, cc, vu, mtc...) y se puede filtrar: `rana logs show a bpm` / `logs follow a deck` / `logs grep funcion=deck` / `logs funcs` (índice); los niveles `debug` se activan con `services start pc1 --debug`.
+- **Logs**: los scripts de inicio muestran los logs **en vivo en la terminal** y además los guardan en `/tmp/midilink_a.log`, `/tmp/midilink_b.log`, `/tmp/midilink_udp_recv.log` (tmpfs = RAM: se truncan/rotan al iniciar y `CAP_LOG.sh` los limita a 5 MB en caliente). Las señales (note, cc, vu, mtc, beat…) se loguean a nivel `INFO` con **tope de 1 línea por segundo y tag**, y el relay imprime un resumen cada 10 s con su tag `funcion=`. **Cada línea lleva tag `funcion=`** (fuente, bpm, play, deck, beat, note, cc, vu, mtc…) y cada función es un **flag** en `show`/`follow`/`grep`: `rana logs show a --bpm` / `logs follow --note` / `logs grep --cc` / `logs funcs` (índice); también vale texto libre (`logs show a bpm`) y `services start pc1 --debug` añade el detalle fuera del tope.
 - **PC2 NO reenvía UDP** (`--follow`): evita el bucle `midilink → UDP → recv → midilink`.
 - **Relay**: migrado al paquete (`src/rana/relay/`); `pc2/recv_midi_udp.py` es un shim con la misma interfaz que sigue corriendo con la python3 de sistema (solo `mido`).
 - **Recompilar** (si editas `pc1/midilink/src/*.rs`): `cd pc1/midilink && cargo build --release`, y copiar `target/release/midilink` a `pc2/midilink` + `DEPLOY_PC_B.sh`.

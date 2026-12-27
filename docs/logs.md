@@ -18,21 +18,40 @@ python/.venv/bin/rana logs clear           # vaciar todos (o: logs clear udp a)
 python/.venv/bin/rana logs rotate          # rotar todos (o: logs rotate b)
 ```
 
-### Log de cada función (filtro)
+### Log de cada función (flags y filtro)
 
-Cada línea de midilink lleva el tag `funcion=<nombre>`, y los comandos aceptan
-un **filtro** (subcadena, sin distinguir mayúsculas: sirve `bpm`, `Setting BPM`
-o `funcion=bpm`):
+Cada línea lleva el tag `funcion=<nombre>`, y cada función tiene su **flag**
+en `show`, `follow` y `grep` (uno por función: `--note`, `--bpm`, `--cc`…):
 
 ```bash
 python/.venv/bin/rana logs funcs                    # índice de funciones
-python/.venv/bin/rana logs show a bpm               # log de BPM
-python/.venv/bin/rana logs show a deck              # log de deck
-python/.venv/bin/rana logs show a play -n 100       # log de play/stop
-python/.venv/bin/rana logs follow a beat            # beats en vivo
+python/.venv/bin/rana logs show a --bpm             # log de BPM
+python/.venv/bin/rana logs show a --note --cc       # varios: unión (OR)
+python/.venv/bin/rana logs show a --deck -n 100     # últimas 100 de deck
+python/.venv/bin/rana logs follow --note            # todos los logs, solo notas
+python/.venv/bin/rana logs follow b --play          # un log concreto
+python/.venv/bin/rana logs grep --vu                # buscar en todos los logs
+python/.venv/bin/rana logs grep --note udp          # flags + log concreto
+```
+
+También sigue valiendo el **filtro de texto libre** (subcadena, sin distinguir
+mayúsculas: sirve `bpm`, `Setting BPM` o `funcion=bpm`), y se puede combinar
+con los flags (el texto se aplica **después**, en AND):
+
+```bash
+python/.venv/bin/rana logs show a bpm               # texto solo
+python/.venv/bin/rana logs follow a beat            # beats en vivo (sin log = todos)
 python/.venv/bin/rana logs grep funcion=deck        # buscar en todos los logs
 python/.venv/bin/rana logs grep "Transport" udp     # texto libre, log concreto
+python/.venv/bin/rana logs show a --note "vel=101"  # flag OR + texto AND
 ```
+
+- Varios flags a la vez = **unión** (`--note --cc` muestra las dos funciones).
+- Flags + texto = **AND**: primero deja pasar las funciones pedidas, luego esas
+  líneas tienen que contener también el texto.
+- `logs follow <algo>` sin nombre de log sigue **todos los logs de esta PC**
+  (en PC2 no existe `a`: si se pide un log que no está, avisa
+  `log a no existe en esta PC (disponibles: b, udp)` y sugiere dónde sí está).
 
 | Función | Nivel | Qué loguea |
 |---|---|---|
@@ -40,35 +59,45 @@ python/.venv/bin/rana logs grep "Transport" udp     # texto libre, log concreto
 | `bpm` | info | `Setting BPM` (Mixxx, beats, manual, set-tempo) |
 | `play` | info | transporte: play/stop y `MIDI Start/Stop` 0xFA/0xFC |
 | `deck` | info | cambio de deck activo (nota 0x30) |
-| `beat` | debug | beats: nota 0x32, `BEAT` manual y auto-beat |
-| `note` | debug | notas musicales y note-off hacia el puente |
-| `cc` | debug | control change |
-| `vu` | debug | niveles VU (notas 0x40–0x6C) |
-| `mtc` | debug | sysex MTC / timecode |
-| `sysex` | debug | sysex que no es MTC |
-| `poly` | debug | polypressure manual (`POLY`, 0xA0) |
-| `pitch` | debug | pitch bend manual (`PITCH`, 0xE0) |
-| `press` | debug | aftertouch de canal manual (`PRESS`, 0xD0) |
-| `program` | debug | program change manual (`PROGRAM`, 0xC0) |
-| `raw` | debug | bytes crudos inyectados (`RAW`) |
+| `beat` | info | beats: nota 0x32, `BEAT` manual y auto-beat (tope 1/s) |
+| `note` | info | notas y note-off hacia el puente (tope 1/s) |
+| `cc` | info | control change (tope 1/s) |
+| `vu` | info | niveles VU (notas 0x40–0x6C) (tope 1/s) |
+| `mtc` | info | sysex MTC / timecode (tope 1/s) |
+| `sysex` | info | sysex que no es MTC (tope 1/s) |
+| `poly` | info | polypressure manual (`POLY`, 0xA0) (tope 1/s) |
+| `pitch` | info | pitch bend manual (`PITCH`, 0xE0) (tope 1/s) |
+| `press` | info | aftertouch de canal manual (`PRESS`, 0xD0) (tope 1/s) |
+| `program` | info | program change manual (`PROGRAM`, 0xC0) (tope 1/s) |
+| `raw` | info | bytes crudos inyectados (`RAW`) |
 
-- **info** = siempre visible; **debug** = requiere arrancar con
-  `rana services start pc1 --debug` (pone `RUST_LOG=midilink=debug`).
+- **info = siempre visible** (no hace falta `--debug`). Las funciones de alta
+  frecuencia (note, vu, mtc…) se loguean **máx. 1 línea por segundo y tag**
+  para que `/tmp` no crezca con horas de sesión; los comandos manuales del
+  puerto de control (`rana source …`) salen **siempre**, sin tope.
+- `--debug` (`rana services start pc1 --debug`) añade el detalle que se queda
+  fuera del tope y las líneas a nivel `debug`.
 - El filtro de `show` busca hacia atrás (hasta 50 líneas por coincidencia) para
   devolver las últimas `--lines` coincidencias; `grep` recorre el archivo
   completo (hasta 500 hits por log); `follow` solo deja pasar lo que coincida.
 - El log en `/tmp` queda **sin colores ANSI** (se pintan solo en terminal), así
   que `grep`/pipes externos también funcionan.
+- En PC2 el relay (`udp`) etiqueta también con `funcion=` según el último
+  mensaje MIDI recibido, así los mismos flags sirven en los dos equipos.
 
 ## Qué genera
 
 - `logs` → tabla `Nombre | Archivo | Tamano | Tope` (en amarillo si pasó del 80 % del tope).
-- `logs funcs` → tabla `Funcion | Nivel | Que loguea` + recordatorio del uso.
-- `logs show` → las líneas del log; `sin coincidencias de 'bpm' en a` con el
-  filtro; `vacío o inexistente` sin filtro y sin archivo.
-- `logs follow` → líneas nuevas en vivo; si rota/truncan el archivo, sigue desde el principio.
-- `logs grep` → `<log> | <línea>` por cada hit + `N coincidencia(s) de 'bpm'`;
-  `sin coincidencias de 'zzz'` (exit 0); patrón vacío → exit 2.
+- `logs funcs` → tabla `Funcion | Nivel | Que loguea` + ejemplos con flags.
+- `logs show` → las líneas del log; `sin coincidencias de 'funcion=note' en a`
+  con el filtro (y `pero si hay en: logs show b …` si está en otro log);
+  `log a vacio` sin filtro; `log udp no existe en esta PC (disponibles: a, b)`
+  (exit 1) si el archivo no existe en esta máquina.
+- `logs follow` → cabecera `siguiendo a, b filtrando 'funcion=note' (Ctrl+C…)`,
+  luego las últimas `-H` líneas (`--- en vivo ---`) y las nuevas en directo;
+  si rota/truncan el archivo, sigue desde el principio.
+- `logs grep` → `<log> | <línea>` por cada hit + `N coincidencia(s) de '…'`;
+  `sin coincidencias de '…'` (exit 0); sin patrón ni flags → `uso: …` (exit 2).
 - `logs clear` → `OK vaciados: udp` (archivo a 0 B).
 - `logs rotate` → si el log pasó de 5 MB lo mueve a `<nombre>.1` y lo vacía: `OK rotados: a, b, udp`.
 

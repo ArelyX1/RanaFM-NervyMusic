@@ -23,7 +23,7 @@ python/.venv/bin/rana services start pc1 --debug
 
 **`services start pc1`**
 1. Mata restos (`midilink`, visores, `CAP_LOG.sh`), rota `/tmp/midilink_a.log` si pasó de 5 MB y lo vacía.
-2. Proceso `midilink` (maestro) con `--udp-target <lista de AR3LYXL_UDP_TARGETS> --ctl-port 9001` (+ `--source`/`--only` si se pasaron), `RUST_LOG=midilink=info` (o `midilink=debug` con `--debug`, que además loguea beat/note/cc/vu/mtc), saliendo al log `a`.
+2. Proceso `midilink` (maestro) con `--udp-target <lista de AR3LYXL_UDP_TARGETS> --ctl-port 9001` (+ `--source`/`--only` si se pasaron), `RUST_LOG=midilink=info` (o `midilink=debug` con `--debug`, que añade el detalle de beat/note/cc/vu/mtc fuera del tope de 1/s), saliendo al log `a`.
 3. Proceso `CAP_LOG.sh` que trunca ese log a 5 MB cada 60 s.
 - Resultado: `OK pc1 iniciado` + pids + `fuente=manual funciones=bpm` (si se indicó). Puerto `:9001` (control) escuchando.
 

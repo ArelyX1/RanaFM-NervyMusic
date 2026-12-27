@@ -125,8 +125,10 @@ Link ven el compás avanzar aunque no exista Mixxx.
 - **Respuesta a cada comando**: `OK ...` / `ERR ...` (la CLI sale con
   exit 1 si es `ERR` o si no hay respuesta en 2 s).
 - **En `/tmp/midilink_a.log`** (INFO): `Fuente de senales fuente=manual bpm`
-  en cada cambio; con `RUST_LOG=midilink=debug`: `Manual beat`,
-  `Entrada ignorada (fuente manual)`.
+  en cada cambio y `Manual beat` en cada `BEAT`; las señales manuales se ven
+  siempre (`Nota`, `CC`, `Pitch bend`…, con tope 1/s por tag);
+  `RUST_LOG=midilink=debug` añade `Entrada ignorada (fuente manual)` y el
+  detalle que queda fuera del tope.
 - **En el puente**: las señales manuales aparecen en `MIDILink output:Link`
   (re-emisión local) y en el UDP 5006 hacia PC2 — igual que las de Mixxx.
 - **Transporte**: `play`/`stop` → `0xFA`/`0xFC` en ambos PC por Link.

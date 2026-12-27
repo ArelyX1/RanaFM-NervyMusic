@@ -70,7 +70,9 @@ class TmpfsLogStore:
             else:
                 time.sleep(poll_seconds)
 
-    def grep(self, name: str, pattern: str, max_hits: int = 500) -> list[str]:
+    def grep(
+        self, name: str, pattern: str | list[str], max_hits: int = 500
+    ) -> list[str]:
         """Todas las lineas que contienen ``pattern`` (maximo ``max_hits``).
 
         Recorre el archivo completo (tope 5 MB), para encontrar eventos de

@@ -92,7 +92,10 @@ impl Pipeline {
 
     /// Pipeline completo de un mensaje MIDI crudo: UDP al peer, adaptador
     /// Link y re-emision a la salida local (salvo notas del protocolo).
-    fn process(&self, stamp: u64, raw: &[u8]) {
+    ///
+    /// `force`: true cuando el mensaje viene del puerto de control (comando
+    /// manual): su log no lleva tope, el usuario siempre ve lo que mando.
+    fn process_inner(&self, stamp: u64, raw: &[u8], force: bool) {
         // Forward raw MIDI to every configured peer via UDP (master only)
         if let Some((sock, dests)) = &self.udp {
             for dest in dests {
@@ -102,7 +105,7 @@ impl Pipeline {
                 }
             }
         }
-        if let Err(e) = self.adapter.handle_raw_event(stamp, raw) {
+        if let Err(e) = self.adapter.handle_raw_event(stamp, raw, force) {
             warn!(%e, "Error while handling event");
         }
         // Re-emitir el MIDI hacia la salida local: asi VU, MTC, notes, CC etc.
@@ -116,6 +119,16 @@ impl Pipeline {
                 }
             }
         }
+    }
+
+    /// Entrada desde el puerto MIDI (Mixxx u otra app): log con tope normal.
+    fn process(&self, stamp: u64, raw: &[u8]) {
+        self.process_inner(stamp, raw, false)
+    }
+
+    /// Inyeccion desde el puerto de control (comando manual): log sin tope.
+    fn process_ctl(&self, stamp: u64, raw: &[u8]) {
+        self.process_inner(stamp, raw, true)
     }
 }
 
@@ -319,7 +332,7 @@ fn main() -> Result<()> {
                 let interval = Duration::from_secs_f64((60.0 / current_bpm).max(0.05));
                 if now.duration_since(last_auto_beat) >= interval {
                     last_auto_beat = now;
-                    p_clock.adapter.manual_beat_tick(now_micros());
+                    p_clock.adapter.manual_beat_tick(now_micros(), false);
                 }
             }
             // Calculate interval between pulses (24 PPQN)
@@ -416,7 +429,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                 return Some(err);
             }
             let vel = if head.eq_ignore_ascii_case("play") { 127 } else { 0 };
-            p.process(now_micros(), &[0x90, 0x38, vel]);
+            p.process_ctl(now_micros(), &[0x90, 0x38, vel]);
             Some(format!("OK {}", head.to_uppercase()))
         }
         "BEAT" => {
@@ -424,7 +437,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                 return Some(err);
             }
             // Avanza solo la posición de compas; no recalcula tempo.
-            p.adapter.manual_beat_tick(now_micros());
+            p.adapter.manual_beat_tick(now_micros(), true);
             Some("OK BEAT".into())
         }
         "DECK" => {
@@ -436,7 +449,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                 Err(e) => return Some(format!("ERR uso: DECK <0-15> ({e})")),
             };
             // Igual que el mapping: dato en la velocidad (0x64 + deck).
-            p.process(now_micros(), &[0x90, 0x30, 0x64 + id]);
+            p.process_ctl(now_micros(), &[0x90, 0x30, 0x64 + id]);
             Some("OK DECK".into())
         }
         "NOTE" => {
@@ -452,7 +465,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                     "ERR key 0x{key:02X} reservada del protocolo (usa play/stop, beat, bpm o deck)"
                 ));
             }
-            p.process(now_micros(), &[0x90 | (ch & 0x0F), key, vel]);
+            p.process_ctl(now_micros(), &[0x90 | (ch & 0x0F), key, vel]);
             Some("OK NOTE".into())
         }
         "NOTEOFF" => {
@@ -482,7 +495,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                 Ok(v) => v,
                 Err(e) => return Some(e),
             };
-            p.process(now_micros(), &[0x80 | (ch & 0x0F), key, vel]);
+            p.process_ctl(now_micros(), &[0x80 | (ch & 0x0F), key, vel]);
             Some("OK NOTEOFF".into())
         }
         "POLY" => {
@@ -497,7 +510,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
             if is_protocol_key(key) {
                 return Some(format!("ERR key 0x{key:02X} reservada del protocolo"));
             }
-            p.process(now_micros(), &[0xA0 | (ch & 0x0F), key, vel]);
+            p.process_ctl(now_micros(), &[0xA0 | (ch & 0x0F), key, vel]);
             Some("OK POLY".into())
         }
         "PITCH" => {
@@ -514,7 +527,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                 Err(e) => return Some(e),
             };
             let u = (val as i32 + 8192) as u16;
-            p.process(
+            p.process_ctl(
                 now_micros(),
                 &[0xE0 | (ch & 0x0F), (u & 0x7F) as u8, ((u >> 7) & 0x7F) as u8],
             );
@@ -533,7 +546,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                 Ok(v) => v,
                 Err(e) => return Some(e),
             };
-            p.process(now_micros(), &[0xD0 | (ch & 0x0F), val]);
+            p.process_ctl(now_micros(), &[0xD0 | (ch & 0x0F), val]);
             Some(format!("OK PRESS {val}"))
         }
         "PROGRAM" => {
@@ -549,7 +562,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                 Ok(v) => v,
                 Err(e) => return Some(e),
             };
-            p.process(now_micros(), &[0xC0 | (ch & 0x0F), val]);
+            p.process_ctl(now_micros(), &[0xC0 | (ch & 0x0F), val]);
             Some(format!("OK PROGRAM {val}"))
         }
         "SYSEX" => {
@@ -563,7 +576,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
             if bytes.first() != Some(&0xF0) || bytes.last() != Some(&0xF7) {
                 return Some("ERR SYSEX: debe empezar por F0 y terminar en F7".into());
             }
-            p.process(now_micros(), &bytes);
+            p.process_ctl(now_micros(), &bytes);
             Some(format!("OK SYSEX {} bytes", bytes.len()))
         }
         "RAW" => {
@@ -576,7 +589,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                 Ok(v) => v,
                 Err(e) => return Some(format!("ERR RAW {e} (uso: hex, ej. '90 3C 64')")),
             };
-            p.process(now_micros(), &bytes);
+            p.process_ctl(now_micros(), &bytes);
             Some(format!("OK RAW {} bytes", bytes.len()))
         }
         "CC" => {
@@ -587,7 +600,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
                 Ok(v) => v,
                 Err(e) => return Some(format!("ERR uso: CC <ctrl> <valor> [canal] ({e})")),
             };
-            p.process(now_micros(), &[0xB0 | (ch & 0x0F), ctrl, val]);
+            p.process_ctl(now_micros(), &[0xB0 | (ch & 0x0F), ctrl, val]);
             Some("OK CC".into())
         }
         "VU" => {
@@ -601,7 +614,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
             if !(0x40..=0x6C).contains(&key) {
                 return Some(format!("ERR VU: key {key} fuera de 0x40-0x6C"));
             }
-            p.process(now_micros(), &[0x90 | (ch & 0x0F), key, val]);
+            p.process_ctl(now_micros(), &[0x90 | (ch & 0x0F), key, val]);
             Some("OK VU".into())
         }
         "MTC" => {
@@ -611,7 +624,7 @@ fn handle_ctl(p: &Pipeline, txt: &str) -> Option<String> {
             let spec = rest.join("");
             match parse_mtc(&spec) {
                 Ok(sysex) => {
-                    p.process(now_micros(), &sysex);
+                    p.process_ctl(now_micros(), &sysex);
                     Some("OK MTC".into())
                 }
                 Err(e) => Some(e),
