@@ -120,7 +120,7 @@ def show(
 def _log_no_existe(
     service: LogService, name: str, filtro: str | list[str] | None
 ) -> None:
-    """Aviso claro: en PC2 no existe el log `a` (es del maestro, en PC1)."""
+    """Aviso claro: en el follower no existe el log `a` (es del maestro, PC1)."""
     disponibles = service.existing()
     disp = ", ".join(disponibles) if disponibles else "ninguno (arranca los servicios)"
     console.print(f"[dim]log {name} no existe en esta PC (disponibles: {disp})[/dim]")

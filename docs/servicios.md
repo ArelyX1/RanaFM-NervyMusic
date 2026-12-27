@@ -6,7 +6,7 @@ Arranca/detiene todos los procesos de un lado (maestro o follower) con el mismo 
 
 ```bash
 python/.venv/bin/rana services start pc1     # en PC1
-python/.venv/bin/rana services start pc2     # en PC2
+python/.venv/bin/rana services start pc2     # en el follower
 python/.venv/bin/rana services status        # qué hay corriendo
 python/.venv/bin/rana services stop pc1      # apaga ese lado
 python/.venv/bin/rana services stop pc2
@@ -23,11 +23,11 @@ python/.venv/bin/rana services start pc1 --debug
 
 **`services start pc1`**
 1. Mata restos (`midilink`, visores, `CAP_LOG.sh`), rota `/tmp/midilink_a.log` si pasó de 5 MB y lo vacía.
-2. Proceso `midilink` (maestro) con `--udp-target <lista de AR3LYXL_UDP_TARGETS> --ctl-port 9001` (+ `--source`/`--only` si se pasaron), `RUST_LOG=midilink=info` (o `midilink=debug` con `--debug`, que añade el detalle de beat/note/cc/vu/mtc fuera del tope de 1/s), saliendo al log `a`.
+2. Proceso `midilink` (maestro) con `--udp-target <lista de RANAFM_UDP_TARGETS> --ctl-port 9001` (+ `--source`/`--only` si se pasaron), `RUST_LOG=midilink=info` (o `midilink=debug` con `--debug`, que añade el detalle de beat/note/cc/vu/mtc fuera del tope de 1/s), saliendo al log `a`.
 3. Proceso `CAP_LOG.sh` que trunca ese log a 5 MB cada 60 s.
 - Resultado: `OK pc1 iniciado` + pids + `fuente=manual funciones=bpm` (si se indicó). Puerto `:9001` (control) escuchando.
 
-Errores: `Fuente invalida: raro (mixxx|manual)`, `--only requiere --source manual`, `--source/--only solo aplican a pc1`, y `Config: Sin followers: define AR3LYXL_UDP_TARGETS …` (exit 2) si `.env` no tiene destinos.
+Errores: `Fuente invalida: raro (mixxx|manual)`, `--only requiere --source manual`, `--source/--only solo aplican a pc1`, y `Config: Sin followers: define RANAFM_UDP_TARGETS …` (exit 2) si `.env` no tiene destinos.
 
 **`services start pc2`**
 1. Mata restos, rota `/tmp/midilink_b.log` y `/tmp/midilink_udp_recv.log`.

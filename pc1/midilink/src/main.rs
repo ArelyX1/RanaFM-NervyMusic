@@ -46,11 +46,11 @@ struct Args {
     follow: bool,
     /// UDP target(s) to forward raw MIDI events (master only; unused in follow mode).
     /// Lista separada por coma: el maestro reenvia el MIDI crudo a TODOS.
-    /// Defecto: AR3LYXL_UDP_TARGETS (o .env via dotenvy).
+    /// Defecto: RANAFM_UDP_TARGETS (o .env via dotenvy; alias legado AR3LYXL_).
     #[arg(
         long,
         value_delimiter = ',',
-        env = "AR3LYXL_UDP_TARGETS",
+        env = "RANAFM_UDP_TARGETS",
         value_name = "HOST:PUERTO",
     )]
     udp_target: Vec<String>,
@@ -134,6 +134,12 @@ impl Pipeline {
 
 fn main() -> Result<()> {
     _ = dotenvy::dotenv();
+    // Prefijo nuevo RANAFM_* con alias al antiguo AR3LYXL_* (.env viejos).
+    if std::env::var("RANAFM_UDP_TARGETS").is_err() {
+        if let Ok(v) = std::env::var("AR3LYXL_UDP_TARGETS") {
+            std::env::set_var("RANAFM_UDP_TARGETS", v);
+        }
+    }
 
     // ANSI solo si la salida es una terminal: en /tmp (via services) el log
     // queda limpio para poder filtrarlo con `rana logs show|grep`.
@@ -183,7 +189,7 @@ fn main() -> Result<()> {
         None
     } else if udp_targets.is_empty() {
         warn!(
-            "Sin destinos UDP (--udp-target / AR3LYXL_UDP_TARGETS): \
+            "Sin destinos UDP (--udp-target / RANAFM_UDP_TARGETS): \
              el MIDI crudo no se reenviara a ningun follower"
         );
         None

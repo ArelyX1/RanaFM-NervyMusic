@@ -1,1 +1,1 @@
-"""Capacidad: configuracion compartida (pydantic-settings, env AR3LYXL_*)."""
+"""Capacidad: configuracion compartida (pydantic-settings, env RANAFM_*)."""

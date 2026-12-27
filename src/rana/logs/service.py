@@ -41,7 +41,7 @@ class LogService:
     def existing(self) -> list[str]:
         """Logs cuyo archivo existe en ESTA PC.
 
-        En PC1 vive `a` (maestro); en PC2 viven `b` y `udp` (follower+relay).
+        En el maestro (PC1) vive `a`; en cada follower viven `b` y `udp`.
         Sirve para no dejar colgado un `logs follow` apuntando a un log que
         nunca va a existir en esta maquina.
         """

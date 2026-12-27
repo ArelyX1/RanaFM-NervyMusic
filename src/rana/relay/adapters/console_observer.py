@@ -9,7 +9,7 @@ from __future__ import annotations
 from rana.relay.model import RelayStats
 
 # Tipo mido -> tag `funcion=` (el mismo que usa midilink en sus logs), para
-# que en PC2 valgan los mismos filtros: `rana logs grep --note udp`.
+# que en el follower valgan los mismos filtros: `rana logs grep --note udp`.
 _FUNCION_POR_TIPO: dict[str, str] = {
     "note_on": "note",
     "note_off": "note",

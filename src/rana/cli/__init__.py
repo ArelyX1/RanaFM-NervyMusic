@@ -1,1 +1,1 @@
-"""Capacidad: CLI de AR3LYXL (typer + rich)."""
+"""Capacidad: CLI de RanaFM-NervyMusic (typer + rich)."""

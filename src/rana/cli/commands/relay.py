@@ -42,7 +42,7 @@ def _panel(service: RelayService, opts: RelayOptions) -> Panel:
 
 def relay(
     port: Optional[int] = typer.Option(
-        None, "--port", "-p", help="Puerto UDP de escucha (default: AR3LYXL_RELAY_PORT)"
+        None, "--port", "-p", help="Puerto UDP de escucha (default: RANAFM_RELAY_PORT)"
     ),
     midi_out: Optional[str] = typer.Option(
         None, "--midi-out", "-m", help="Puerto MIDI de salida"
@@ -51,7 +51,7 @@ def relay(
         None, "--bind", "-b", help="IP local de escucha"
     ),
 ) -> None:
-    """Relaya datagramas UDP de MIDI hacia un puerto MIDI virtual (PC2)."""
+    """Relaya datagramas UDP de MIDI hacia un puerto MIDI virtual (follower)."""
     settings = get_settings()
     opts = RelayOptions(
         bind_host=bind or settings.relay_bind,

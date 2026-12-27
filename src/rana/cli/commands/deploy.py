@@ -1,4 +1,4 @@
-"""`rana deploy`: copia el repo completo a PC2 (sshpass/scp)."""
+"""`rana deploy`: copia el repo completo a un follower (sshpass/scp)."""
 
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ from rana.shared.config import get_settings
 
 def deploy(
     host: Optional[str] = typer.Option(
-        None, "--host", "-H", help="Host de PC2 (default: AR3LYXL_DEPLOY_HOSTS[0])"
+        None, "--host", "-H", help="Host del follower (default: RANAFM_DEPLOY_HOSTS[0])"
     ),
     no_setup_venv: bool = typer.Option(
         False, "--no-setup-venv", help="No preparar el venv remoto"
     ),
 ) -> None:
-    """Copia este repo a PC2 y deja la CLI `rana` instalada alli."""
+    """Copia este repo a un follower y deja la CLI `rana` instalada alli."""
     settings = get_settings()
     service = build_deploy_service(settings)
     try:

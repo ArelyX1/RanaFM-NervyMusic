@@ -1,4 +1,4 @@
-"""Capacidad: desplegar el repo completo a PC2."""
+"""Capacidad: desplegar el repo completo a los followers (N)."""
 
 from rana.deploy.model import DeployReport, StepResult
 from rana.deploy.service import DeployError, DeployService

@@ -12,7 +12,7 @@ señales las emites tú — al mismo pipeline, así que viajan igual.
 ## Qué genera cada tramo
 
 ```
-Mixxx ──MIDI──> midilink(PC1) ──UDP 5006──> relay(PC2) ──MIDI──> midilink(PC2) ──MIDI──> tus apps
+Mixxx ──MIDI──> midilink(PC1) ──UDP 5006──> relay(follower) ──MIDI──> midilink(follower) ──MIDI──> tus apps
                       │                                                     │
                       └────────── Ableton Link (tempo, beats, transporte) ──┘
 ```
@@ -24,7 +24,7 @@ entran por el puerto de control UDP 9001 en su lugar
 ([source.md](source.md)).
 
 ### 2. midilink(PC1) → UDP 5006
-**Todo el MIDI crudo** se reenvía tal cual a PC2 (maestro solo; el follower no reenvía, para no crear bucle).
+**Todo el MIDI crudo** se reenvía tal cual a los followers (solo lo reenvía el maestro; el follower no, para no crear bucle).
 
 ### 3. Entrada → salida local (re-emisión, en ambos PC)
 Todo lo que entra por `MIDILink input:Link` sale por `MIDILink output:Link`, **excepto las notas reservadas**:

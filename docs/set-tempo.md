@@ -1,6 +1,6 @@
 # set-tempo — BPM manual
 
-Escribe un BPM en la sesión Link del maestro sin necesidad de canción en Mixxx. Se propaga a PC2 (y a Ableton) por Link.
+Escribe un BPM en la sesión Link del maestro sin necesidad de canción en Mixxx. Se propaga a los followers (y a Ableton) por Link.
 
 ## Uso
 
@@ -14,11 +14,11 @@ python/.venv/bin/rana source bpm 194       # igual, con confirmación (ver sourc
 bash general/SETTEMPO.sh 194 [host_pc1]
 ```
 
-Funciona desde PC1 o PC2. Rango: **10–500 BPM**.
+Funciona desde cualquier equipo (maestro o follower). Rango: **10–500 BPM**.
 
 ## Qué genera
 
 - En PC1, línea en `/tmp/midilink_a.log`:
   `Setting BPM bpm="194" src="manual"`
-- En PC2, el tempo de la sesión cambia → línea `Setting BPM` en `/tmp/midilink_b.log` y el MIDI Clock pasa a las 24 PPQN de ese BPM.
+- En el follower, el tempo de la sesión cambia → línea `Setting BPM` en `/tmp/midilink_b.log` y el MIDI Clock pasa a las 24 PPQN de ese BPM.
 - BPM fuera de rango → `Error: BPM 999.0 fuera de rango (10-500)` y **exit 2** (no se envía nada).

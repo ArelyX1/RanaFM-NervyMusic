@@ -2,7 +2,7 @@
 
 Copia el repo completo a un follower y deja la CLI instalada allí. Se corre en
 **PC A** (PC1, maestro); no arranca ningún servicio, solo copia. El destino
-sale de **`.env`** (`AR3LYXL_DEPLOY_HOSTS`, si no `AR3LYXL_UDP_TARGETS`):
+sale de **`.env`** (`RANAFM_DEPLOY_HOSTS`, si no `RANAFM_UDP_TARGETS`):
 sin IPs en el código.
 
 ## Uso
@@ -13,7 +13,7 @@ python/.venv/bin/rana deploy --host <ip_follower> # a uno concreto
 python/.venv/bin/rana deploy --no-setup-venv      # solo copiar, sin venv remoto
 
 # con N followers: uno por destino
-for h in $(tr ',' ' ' <<< "$AR3LYXL_UDP_TARGETS"); do
+for h in $(tr ',' ' ' <<< "$RANAFM_UDP_TARGETS"); do
   python/.venv/bin/rana deploy --host "${h%%:*}"
 done
 
@@ -27,25 +27,25 @@ con **exit 2**.
 ## Antes de deployar: compilar Rust
 
 `rana deploy` **copia tal cual lo que hay en disco local**: no compila nada.
-El binario que usa PC2 es `pc2/midilink` (está commiteado en el repo), así que
+El binario que usa el follower es `pc2/midilink` (está commiteado en el repo), así que
 si cambiaste `pc1/midilink/src/*.rs` hay que regenerarlo **antes** del deploy:
 
 ```bash
 cd pc1/midilink && cargo build --release       # 1) compilar en PC A
-cp target/release/midilink ../../pc2/midilink  # 2) sincronizar el binario de PC2
+cp target/release/midilink ../../pc2/midilink  # 2) sincronizar el binario del follower
 cd ../.. && git add pc2/midilink               # 3) commitearlo (opcional, pero
-git commit -m "pc2: sincroniza binario"        #     así `git pull` en PC2 también lo trae)
+git commit -m "pc2: sincroniza binario"        #     así `git pull` en el follower también lo trae)
 python/.venv/bin/rana deploy                   # 4) copiar a PC B
 ```
 
-- **Sin ese paso PC2 sigue corriendo el binario viejo**: el deploy solo copia
+- **Sin ese paso el follower sigue corriendo el binario viejo**: el deploy solo copia
   archivos, `cargo` no se ejecuta en la remota.
-- `rana doctor` lo detecta: el check `midilink PC2` sale en **warn**
-  `binario de PC2 desactualizado respecto a PC1` (compara fechas de
+- `rana doctor` lo detecta: el check `midilink follower` sale en **warn**
+  `binario del follower desactualizado respecto al maestro` (compara fechas de
   `pc1/midilink/target/release/midilink` y `pc2/midilink`) con el fix
   `rana deploy (o bash general/DEPLOY_PC_B.sh)` — pero el paso de `cargo` y el
   `cp` siguen siendo tuyos, previo al deploy.
-- Si PC2 no tiene el binario, el check sale en **fail** con
+- Si el follower no tiene el binario, el check sale en **fail** con
   fix `cd pc1/midilink && cargo build --release`.
 - Compilar en PC B solo tiene sentido si allí editas Rust (necesita el
   toolchain: `curl https://sh.rustup.rs | sh`); lo normal es compilar en PC A
@@ -57,7 +57,7 @@ python/.venv/bin/rana deploy                   # 4) copiar a PC B
 
 Tabla de pasos en pantalla:
 
-1. **crear directorio remoto** — `ssh … mkdir -p ~/Downloads/Repos` (usuario `AR3LYXL_DEPLOY_USER`, auth con `sshpass` y `AR3LYXL_DEPLOY_PASSWORD`).
+1. **crear directorio remoto** — `ssh … mkdir -p ~/Downloads/Repos` (usuario `RANAFM_DEPLOY_USER`, auth con `sshpass` y `RANAFM_DEPLOY_PASSWORD`).
 2. **copiar repo → …** — `scp -r` de este repo a `~/Downloads/Repos/` (queda `~/Downloads/Repos/AR3LYXL`: el nombre de la carpeta remota es el de **esta** carpeta local, si la renombras cambia también allí).
 3. **preparar venv remoto** (no crítico) — crea `python/.venv` en el follower y `pip install -e .`, para que `rana` funcione allí.
 
@@ -133,7 +133,7 @@ python/.venv/bin/rana logs follow a          # su log en vivo
 python/.venv/bin/rana services stop pc1      # parar
 ```
 
-**En PC B (PC2, follower)** — tras el deploy, dentro del repo copiado:
+**En el follower (PC B, p.ej. PC2)** — tras el deploy, dentro del repo copiado:
 
 ```bash
 cd ~/Downloads/Repos/AR3LYXL

@@ -7,12 +7,12 @@ comando: [source.md](source.md), [midilink.md](midilink.md), [logs.md](logs.md).
 ## Vista general
 
 ```
- PC1 (maestro)                                        PC2 (follower / N)
+ PC1 (maestro)                                   followers (N; p.ej. PC2)
 ┌─────────────────────────────┐                    ┌──────────────────────────┐
 │ Mixxx                       │                    │ relay (Python)           │
 │   │ puerto ALSA "Link"      │                    │   UDP :5006 ─► mido      │
 │   ▼                         │   UDP crudo        │   ▼                      │
-│ midilink (Rust)             │  AR3LYXL_UDP_      │ midilink --follow        │
+│ midilink (Rust)             │  RANAFM_UDP_      │ midilink --follow        │
 │   gate de fuente            │  TARGETS ────────► │   (solo sigue Link:      │
 │   │                         │  (N destinos)      │    tempo/transporte)     │
 │   ├─► Ableton Link ─────────┼──► sesión ────────►│        │                 │
@@ -61,7 +61,7 @@ sesiones de horas).
 
 Para **cualquier** mensaje MIDI crudo, en este orden:
 
-1. **UDP fan-out**: `send_to` a cada destino de `AR3LYXL_UDP_TARGETS`
+1. **UDP fan-out**: `send_to` a cada destino de `RANAFM_UDP_TARGETS`
    (N followers; solo en modo maestro). Si no hay destinos, no se reenvía.
 2. **Adaptador Link**: `adapter.handle_raw_event` interpreta el mensaje —
    notas 0x30/0x32/0x34/0x36/0x37/0x38 son el *protocolo interno*
@@ -129,7 +129,7 @@ src/rana/<caso>/
 |---|---|
 | `source` | toggle de fuente y emisión manual de MIDI |
 | `tempo` | `set-tempo` (SETTEMPO legacy) |
-| `relay` | UDP 5006 → mido (lo que corre en PC2) |
+| `relay` | UDP 5006 → mido (lo que corre en cada follower) |
 | `logs` | mostrar/filtrar/rotar los logs de `/tmp` |
 | `lifecycle` | arrancar/detener los servicios de cada PC |
 | `diagnostics` | `status` y `doctor` (pings, chequeos) |
@@ -149,7 +149,7 @@ from rana.tempo import build_tempo_service        # set-tempo
 from rana.relay import build_relay                # UDP -> mido
 from rana.logs import build_log_service           # leer los logs
 
-svc = build_source_service()      # lee .env / AR3LYXL_* (o --host/--port)
+svc = build_source_service()      # lee .env / RANAFM_* (o --host/--port)
 svc.set_manual("bpm,note")
 svc.note(69, 100)
 svc.pitch_bend(8191)
@@ -163,7 +163,7 @@ así en tus scripts puedes capturarlo como excepción.
 ### Configuración (sin IPs en el código)
 
 `shared/config.py` define `Settings` (pydantic-settings, prefijo
-`AR3LYXL_`, lee el `.env` de la raíz del repo). Precedencia:
+`RANAFM_`, lee el `.env` de la raíz del repo). Precedencia:
 
 ```
 variable de entorno del shell  >  .env  >  default (sin IPs)
@@ -237,7 +237,7 @@ AR3LYXL/
 ├── src/rana/           # paquete Python (ver arriba)
 ├── tests/              # regresión (scripts sueltos, ver arriba)
 ├── pc1/midilink/       # binario Rust (maestro + follower)
-├── pc2/midilink        # binario compilado para PC2
+├── pc2/midilink        # binario compilado para los followers
 ├── pc2/recv_midi_udp.py# shim del relay (delega en rana.relay)
 ├── general/            # scripts legados + CAP_LOG.sh
 ├── docs/               # un archivo por cosa (este índice: docs/README.md)

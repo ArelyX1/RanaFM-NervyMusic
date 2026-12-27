@@ -1,7 +1,7 @@
 """Logging de la capa CLI (structlog + rich).
 
 El nucleo de capacidades (p.ej. relay) usa ``logging`` stdlib para poder correr
-en la python3 de sistema de PC2 sin dependencias extra; structlog es un
+en la python3 de sistema del follower sin dependencias extra; structlog es un
 detalle de la CLI.
 """
 

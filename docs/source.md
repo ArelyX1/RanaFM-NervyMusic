@@ -53,7 +53,7 @@ bash general/FUENTE.sh status            # o: FUENTE.sh manual [bpm,play] | mixx
 ```python
 from rana.source import build_source_service
 
-svc = build_source_service()                  # maestro desde .env (AR3LYXL_PC1_HOST / TEMPO_HOST)
+svc = build_source_service()                  # maestro desde .env (RANAFM_PC1_HOST / TEMPO_HOST)
 svc.state()                                   # -> SourceState(mode, funcs)
 svc.set_manual()                              # todas las funciones
 svc.set_manual("bpm,play")                    # lista parcial
@@ -73,7 +73,7 @@ el adaptador UDP y devuelve el servicio): ver [interno.md](interno.md).
 
 Con la fuente en `manual` (o con la función en la lista), estas señales se
 injectan al mismo pipeline que las de Mixxx: salen por la **salida local**
-de PC1 y viajan por **UDP a las apps de PC2**.
+de PC1 y viajan por **UDP a las apps del follower**.
 
 | Señal | CLI | API |
 |---|---|---|
@@ -130,7 +130,7 @@ Link ven el compás avanzar aunque no exista Mixxx.
   `RUST_LOG=midilink=debug` añade `Entrada ignorada (fuente manual)` y el
   detalle que queda fuera del tope.
 - **En el puente**: las señales manuales aparecen en `MIDILink output:Link`
-  (re-emisión local) y en el UDP 5006 hacia PC2 — igual que las de Mixxx.
+  (re-emisión local) y en el UDP 5006 hacia el follower — igual que las de Mixxx.
 - **Transporte**: `play`/`stop` → `0xFA`/`0xFC` en ambos PC por Link.
 
 ## Reglas del gate

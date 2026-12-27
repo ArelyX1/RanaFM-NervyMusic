@@ -1,4 +1,4 @@
-# Docs — uso de RanaFM-NervyMusic (AR3LYXL)
+# Docs — uso de RanaFM-NervyMusic (CLI `rana`)
 
 Un archivo por cosa: cómo usarlo y qué genera.
 
@@ -11,11 +11,11 @@ Un archivo por cosa: cómo usarlo y qué genera.
 | [relay.md](relay.md) | Relay UDP → MIDI (`rana relay` y el shim) |
 | [set-tempo.md](set-tempo.md) | BPM manual (`rana set-tempo`) |
 | [servicios.md](servicios.md) | Arrancar/detener pc1 y pc2 |
-| [logs.md](logs.md) | Ver, filtrar por función (`--note`, `--bpm`…), seguir, limpiar y rotar los logs; **qué comandos van en PC1 y cuáles en PC2** |
+| [logs.md](logs.md) | Ver, filtrar por función (`--note`, `--bpm`…), seguir, limpiar y rotar los logs; **qué comandos van en el maestro y en los followers** |
 | [deploy.md](deploy.md) | Copiar el repo a los followers, instalar el venv (PC A/PC B) e iniciar en cada PC |
 | [diagnostico.md](diagnostico.md) | `status` y `doctor` |
 | [scripts-legados.md](scripts-legados.md) | Equivalencia script ↔ comando CLI |
-| [variables.md](variables.md) | Configuración de red: `.env` + variables `AR3LYXL_*` (sin IPs en el código) |
+| [variables.md](variables.md) | Configuración de red: `.env` + variables `RANAFM_*` (sin IPs en el código) |
 
 ## Primera vez: configurar la red
 
@@ -28,7 +28,7 @@ python/.venv/bin/rana doctor   # comprueba que todo cuadra
 
 ```bash
 python/.venv/bin/rana services start pc1   # PC1: maestro
-python/.venv/bin/rana services start pc2   # PC2: follower
+python/.venv/bin/rana services start pc2   # follower (uno por maquina)
 python/.venv/bin/rana status               # ver que está corriendo
 ```
 

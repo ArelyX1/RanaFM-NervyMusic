@@ -1,4 +1,4 @@
-# Relay UDP → MIDI (PC2)
+# Relay UDP → MIDI (follower)
 
 Recibe datagramas UDP con MIDI crudo (los que manda el maestro por el 5006) y los escribe en un puerto MIDI virtual. Implementado en `src/rana/relay/`.
 

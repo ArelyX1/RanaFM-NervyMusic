@@ -7,10 +7,35 @@ from enum import Enum
 
 
 class Side(str, Enum):
-    """Lado del puente (una maquina ejecuta un lado)."""
+    """Lado del puente (una maquina ejecuta un lado).
+
+    ``pc2`` es el lado **follower**: como hay N followers, cada maquina
+    follower corre su propio ``pc2``.
+    """
 
     pc1 = "pc1"
     pc2 = "pc2"
+
+
+#: Alias aceptados en la CLI (el rol manda, no el nombre historico).
+_SIDE_ALIASES: dict[str, Side] = {
+    "pc1": Side.pc1,
+    "master": Side.pc1,
+    "maestro": Side.pc1,
+    "pc2": Side.pc2,
+    "follower": Side.pc2,
+    "followers": Side.pc2,
+}
+
+
+def parse_side(value: str) -> Side:
+    """``"follower"`` / ``"pc2"`` -> ``Side.pc2`` (y lo mismo para el maestro)."""
+    key = (value or "").strip().lower()
+    if key in _SIDE_ALIASES:
+        return _SIDE_ALIASES[key]
+    raise ValueError(
+        f"lado invalido: {value} (usa: pc1|maestro o pc2|follower)"
+    )
 
 
 @dataclass(frozen=True)

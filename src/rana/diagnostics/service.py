@@ -134,18 +134,18 @@ class DoctorService:
             if bin1.is_file() and bin1.stat().st_mtime > bin2.stat().st_mtime + 1:
                 out.append(
                     CheckResult(
-                        "midilink PC2",
+                        "midilink follower",
                         Level.warn,
-                        "binario de PC2 desactualizado respecto a PC1",
+                        "binario del follower desactualizado respecto al maestro",
                         fix="rana deploy  (o bash general/DEPLOY_PC_B.sh)",
                     )
                 )
             else:
-                out.append(CheckResult("midilink PC2", Level.ok, str(bin2)))
+                out.append(CheckResult("midilink follower", Level.ok, str(bin2)))
         else:
             out.append(
                 CheckResult(
-                    "midilink PC2",
+                    "midilink follower",
                     Level.warn,
                     "no existe en este repo",
                     fix="rana deploy",
@@ -227,8 +227,8 @@ class DoctorService:
                 CheckResult(
                     "ping PC1",
                     Level.warn,
-                    "AR3LYXL_PC1_HOST vacio",
-                    fix="cp .env.example .env  y editar AR3LYXL_PC1_HOST",
+                    "RANAFM_PC1_HOST vacio",
+                    fix="cp .env.example .env  y editar RANAFM_PC1_HOST",
                 )
             )
         for i, host in enumerate(self._s.follower_hosts, 1):
@@ -249,7 +249,7 @@ class DoctorService:
         ]
 
     def _check_targets(self) -> list[CheckResult]:
-        """Config de red presente (.env / AR3LYXL_*): sin ella nada funciona."""
+        """Config de red presente (.env / RANAFM_*): sin ella nada funciona."""
         out: list[CheckResult] = []
         if self._s.udp_targets:
             out.append(
@@ -264,15 +264,15 @@ class DoctorService:
                 CheckResult(
                     "targets UDP",
                     Level.warn,
-                    "AR3LYXL_UDP_TARGETS vacio (el maestro no reenviara MIDI)",
-                    fix="cp .env.example .env  y editar AR3LYXL_UDP_TARGETS",
+                    "RANAFM_UDP_TARGETS vacio (el maestro no reenviara MIDI)",
+                    fix="cp .env.example .env  y editar RANAFM_UDP_TARGETS",
                 )
             )
         if self._s.deploy_targets:
             origen = (
-                "AR3LYXL_DEPLOY_HOSTS"
+                "RANAFM_DEPLOY_HOSTS"
                 if self._s.deploy_hosts
-                else "heredado de AR3LYXL_UDP_TARGETS"
+                else "heredado de RANAFM_UDP_TARGETS"
             )
             out.append(
                 CheckResult(
@@ -286,8 +286,8 @@ class DoctorService:
                 CheckResult(
                     "deploy hosts",
                     Level.warn,
-                    "AR3LYXL_DEPLOY_HOSTS vacio (rana deploy no funcionara)",
-                    fix="cp .env.example .env  y editar AR3LYXL_DEPLOY_HOSTS",
+                    "RANAFM_DEPLOY_HOSTS vacio (rana deploy no funcionara)",
+                    fix="cp .env.example .env  y editar RANAFM_DEPLOY_HOSTS",
                 )
             )
         return out
@@ -301,7 +301,7 @@ class DoctorService:
                 CheckResult(
                     "sshpass",
                     Level.warn,
-                    "sin sshpass: el deploy a PC2 no funcionara",
+                    "sin sshpass: el deploy a los followers no funcionara",
                     fix="sudo apt install sshpass",
                 )
             )

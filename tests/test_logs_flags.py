@@ -12,9 +12,9 @@ REPO = Path(__file__).resolve().parents[1]
 RANA = str(REPO / "python/.venv/bin/rana")
 
 # Logs de prueba aparte: no tocar los /tmp reales del puente.
-os.environ.setdefault("AR3LYXL_LOG_A", "/tmp/rana_test_a.log")
-os.environ.setdefault("AR3LYXL_LOG_B", "/tmp/rana_test_b.log")
-os.environ.setdefault("AR3LYXL_LOG_UDP", "/tmp/rana_test_udp.log")
+os.environ.setdefault("RANAFM_LOG_A", "/tmp/rana_test_a.log")
+os.environ.setdefault("RANAFM_LOG_B", "/tmp/rana_test_b.log")
+os.environ.setdefault("RANAFM_LOG_UDP", "/tmp/rana_test_udp.log")
 
 ok = 0
 fails: list[str] = []

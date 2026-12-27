@@ -113,7 +113,7 @@ def note(
     vel: int = typer.Argument(..., help="Velocidad 0-127 (0 = off)"),
     channel: int = typer.Option(0, "--channel", "-c", help="Canal MIDI 0-15"),
 ) -> None:
-    """Emite una nota al puente (hacia las apps de PC2 y la salida local)."""
+    """Emite una nota al puente (hacia las apps del follower y la salida local)."""
     _exec(ctx, lambda s: s.note(key, vel, channel))
     console.print(f"[green]OK[/green] NOTE {key} {vel} canal {channel}")
 

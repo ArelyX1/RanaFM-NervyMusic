@@ -68,7 +68,7 @@ threading.Thread(target=pump, daemon=True).start()
 
 # --- arranque de midilink --------------------------------------------------
 env = dict(os.environ, RUST_LOG="midilink=info")
-env.pop("AR3LYXL_UDP_TARGETS", None)  # no queremos el .env de la red real
+env.pop("RANAFM_UDP_TARGETS", None)  # no queremos el .env de la red real
 proc = subprocess.Popen(
     [
         str(BIN),

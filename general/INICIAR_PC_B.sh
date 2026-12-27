@@ -1,7 +1,8 @@
 #!/bin/bash
-# PC2 = FOLLOWER: Link -> MIDI Clock / synths / PD / Carla (host en .env)
+# FOLLOWER (pc2): Link -> MIDI Clock / synths / PD / Carla (uno por follower)
 # Muestra los logs en vivo en esta terminal. Ctrl+C solo cierra el visor; midilink sigue corriendo.
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+. "$REPO/general/env.sh"   # .env + alias AR3LYXL_* -> RANAFM_*
 BIN="$REPO/pc2/midilink"
 REC="$REPO/pc2/recv_midi_udp.py"
 LOG=/tmp/midilink_b.log
@@ -23,9 +24,9 @@ done
 
 setsid env RUST_LOG=midilink=info stdbuf -oL -eL "$BIN" --follow >> "$LOG" 2>&1 &
 sleep 2
-setsid stdbuf -oL -eL python3 "$REC" "${AR3LYXL_RELAY_PORT:-5006}" "MIDILink input:Link" >> "$LOG_R" 2>&1 &
+setsid stdbuf -oL -eL python3 "$REC" "${RANAFM_RELAY_PORT:-5006}" "MIDILink input:Link" >> "$LOG_R" 2>&1 &
 setsid bash "$REPO/general/CAP_LOG.sh" "$MAX_LOG" "$LOG" "$LOG_R" >/dev/null 2>&1 &
 sleep 2
-echo "PC2 FOLLOWER listo"
+echo "FOLLOWER (pc2) listo"
 echo "--- logs en vivo (Ctrl+C para salir del visor) ---"
 tail -f "$LOG"

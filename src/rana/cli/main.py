@@ -19,7 +19,7 @@ from rana.shared.logging import setup_logging
 app = typer.Typer(
     name="rana",
     help=(
-        "Puente Mixxx -> Ableton Link -> MIDI (PC1 maestro / PC2 follower).\n\n"
+        "Puente Mixxx -> Ableton Link -> MIDI (PC1 maestro / N followers).\n\n"
         "relay, set-tempo, source, services, logs, deploy, status, doctor"
     ),
     no_args_is_help=True,
@@ -33,7 +33,7 @@ def _main(
         False, "--verbose", "-v", help="Logs con detalle DEBUG"
     ),
 ) -> None:
-    """AR3LYXL CLI."""
+    """CLI de RanaFM-NervyMusic (rana)."""
     setup_logging(verbose)
 
 
@@ -54,7 +54,7 @@ app.add_typer(source_cmd.app, name="source")
 def run() -> None:
     """Punto de entrada de la CLI (``rana`` y ``python -m rana``).
 
-    Convierte un ``ConfigError`` (falta de ``.env`` / ``AR3LYXL_*``) en un
+    Convierte un ``ConfigError`` (falta de ``.env`` / ``RANAFM_*``) en un
     mensaje claro con el arreglo, en vez de un traceback.
     """
     try:

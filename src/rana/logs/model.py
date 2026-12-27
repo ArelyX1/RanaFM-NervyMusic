@@ -17,7 +17,7 @@ class LogName(str, Enum):
     """Logs gestionados por el puente."""
 
     a = "a"        # /tmp/midilink_a.log  (PC1 maestro)
-    b = "b"        # /tmp/midilink_b.log  (PC2 follower)
+    b = "b"        # /tmp/midilink_b.log  (follower)
     udp = "udp"    # /tmp/midilink_udp_recv.log (relay UDP->MIDI)
 
 
