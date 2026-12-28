@@ -20,6 +20,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 BIN = REPO / "pc1/midilink/target/release/midilink"
+RANA = REPO / "python/.venv/bin/rana"
 LOG = Path("/tmp/rana_e2e_info.log")
 CTL_PORT = 19101
 UDP_PORT = 19111
@@ -142,6 +143,78 @@ try:
     wait_udp(1)
     check("CC -> 0xB0 7 90", datagrams[:1] == [bytes([0xB0, 7, 90])], repr(datagrams[:2]))
 
+    # --- CLI: pitch acepta valores negativos sin usar `--` ----------------
+    print("== CLI: pitch negativo ==")
+    env_cli = dict(
+        os.environ,
+        RANAFM_TEMPO_HOST="127.0.0.1",
+        RANAFM_TEMPO_PORT=str(CTL_PORT),
+    )
+    datagrams.clear()
+    p = subprocess.run(
+        [str(RANA), "source", "pitch", "-819", "-c", "2"],
+        capture_output=True,
+        text=True,
+        timeout=25,
+        cwd=REPO,
+        env=env_cli,
+    )
+    check(
+        "`rana source pitch -819` no choca con el parser",
+        p.returncode == 0,
+        f"rc={p.returncode} out={p.stdout!r} err={p.stderr!r}",
+    )
+    check("imprime PITCH -819 canal 2", "PITCH -819 canal 2" in p.stdout, p.stdout)
+    wait_udp(1)
+    u = -819 + 8192
+    esperado = bytes([0xE0 | 2, u & 0x7F, (u >> 7) & 0x7F])
+    check(
+        "pitch -819 -> 14 bits (0xE2 LSB MSB)",
+        esperado in datagrams,
+        f"esperado={esperado.hex()} udp={[d.hex() for d in datagrams[:3]]}",
+    )
+
+    # positivos y limite inferior siguen valiendo
+    p = subprocess.run(
+        [str(RANA), "source", "pitch", "8191"],
+        capture_output=True,
+        text=True,
+        timeout=25,
+        cwd=REPO,
+        env=env_cli,
+    )
+    check(
+        "`rana source pitch 8191` (positivo)",
+        p.returncode == 0 and "PITCH 8191" in p.stdout,
+        f"rc={p.returncode} out={p.stdout!r}",
+    )
+    p = subprocess.run(
+        [str(RANA), "source", "pitch", "-8193"],
+        capture_output=True,
+        text=True,
+        timeout=25,
+        cwd=REPO,
+        env=env_cli,
+    )
+    check(
+        "fuera de rango avisa (no usage-error)",
+        p.returncode == 1 and "pitch" in (p.stdout + p.stderr),
+        f"rc={p.returncode} out={p.stdout!r} err={p.stderr!r}",
+    )
+    p = subprocess.run(
+        [str(RANA), "source", "pitch"],
+        capture_output=True,
+        text=True,
+        timeout=25,
+        cwd=REPO,
+        env=env_cli,
+    )
+    check(
+        "sin valor -> Missing argument (exit 2)",
+        p.returncode == 2 and "Missing argument" in (p.stdout + p.stderr),
+        f"rc={p.returncode} out={p.stdout!r}",
+    )
+
     datagrams.clear()
     for i in range(6):
         # claves fuera del rango VU (0x40-0x6C = 64-108)
@@ -171,7 +244,9 @@ try:
         import mido
 
         names = mido.get_output_names()
-        target = next((n for n in names if "MIDILink input" in n), None)
+        # El nombre lleva el `--name` del Link: así no se pilla el midilink
+        # de producción (que también se llama "MIDILink input").
+        target = next((n for n in names if "MIDILink input:TestLink" in n), None)
         check("puerto de entrada de midilink visible", target is not None, str(names))
         if target:
             before = len(

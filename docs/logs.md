@@ -90,6 +90,9 @@ python/.venv/bin/rana logs show a --note "vel=101"  # (PC1) flag OR + texto AND
 - Varios flags a la vez = **unión** (`--note --cc` muestra las dos funciones).
 - Flags + texto = **AND**: primero deja pasar las funciones pedidas, luego esas
   líneas tienen que contener también el texto.
+- Un texto que **empieza por `-`** (p. ej. un pitch negativo) se separa con `--`:
+  `rana logs grep -- -819` (sin `--` el parser lo lee como opción:
+  `No such option: -8`).
 - `logs follow <algo>` sin nombre de log sigue **todos los logs de esta PC**
   (en el follower no existe `a`: si se pide un log que no está, avisa
   `log a no existe en esta PC (disponibles: b, udp)` y sugiere dónde sí está).

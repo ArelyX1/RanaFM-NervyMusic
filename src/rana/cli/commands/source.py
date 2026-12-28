@@ -177,13 +177,21 @@ def poly(
     console.print(f"[green]OK[/green] POLY {key}={vel} canal {channel}")
 
 
-@app.command()
+@app.command(
+    context_settings={"ignore_unknown_options": True, "allow_extra_args": True}
+)
 def pitch(
     ctx: typer.Context,
     value: int = typer.Argument(..., help="Pitch bend -8192..8191 (0 = centro)"),
     channel: int = typer.Option(0, "--channel", "-c", help="Canal MIDI 0-15"),
 ) -> None:
-    """Pitch bend al puente (0xE0)."""
+    """Pitch bend al puente (0xE0).
+
+    Acepta negativos sin `--`: `rana source pitch -819 -c 2`.
+    """
+    if ctx.args:
+        console.print(f"[red]Error:[/red] sobran argumentos: {' '.join(ctx.args)}")
+        raise typer.Exit(1)
     _exec(ctx, lambda s: s.pitch_bend(value, channel))
     console.print(f"[green]OK[/green] PITCH {value} canal {channel}")
 

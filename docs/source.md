@@ -80,7 +80,7 @@ de PC1 y viajan por **UDP a las apps del follower**.
 | Nota | `rana source note 69 100 [-c 0]` | `svc.note(69, 100)` |
 | Note-off | `rana source note-off 69 [-v 64]` | `svc.note_off(69)` |
 | Polypressure | `rana source poly 69 50` | `svc.poly(69, 50)` |
-| Pitch bend | `rana source pitch -8192..8191` | `svc.pitch_bend(0)` |
+| Pitch bend | `rana source pitch -8192..8191 [-c 0]` | `svc.pitch_bend(0)` |
 | Aftertouch | `rana source press 90 [-c 0]` | `svc.aftertouch(90)` |
 | Program change | `rana source program 42 [-c 0]` | `svc.program(42)` |
 | CC | `rana source cc 7 90` | `svc.cc(7, 90)` |
@@ -96,7 +96,8 @@ de PC1 y viajan por **UDP a las apps del follower**.
 - `note` con velocidad `0` = note-off (o usa `note-off`). Canales: `-c 0-15`
   (default 0).
 - `pitch` va de `-8192` (izquierda) a `8191` (derecha), `0` = centro; se
-  codifica como los 14 bits estándar (`LSB`/`MSB`).
+  codifica como los 14 bits estándar (`LSB`/`MSB`). **Los negativos van
+  directos, sin `--`**: `rana source pitch -819 -c 2`.
 - `sysex` y `raw` reciben **hex** con o sin separadores (`F0 7E F7`,
   `f07ef7`, `F0:7E:F7`), hasta 240 bytes. `sysex` exige empezar por `F0` y
   terminar en `F7`; `raw` inyecta lo que sea (modo experto).
