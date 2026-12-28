@@ -118,8 +118,10 @@ impl LinkAdapter {
         match event {
             LiveEvent::Midi { channel: _, message: MidiMessage::NoteOn { key, vel } } => {
                 // See https://github.com/mixxxdj/mixxx/wiki/MIDI%20clock%20output
-                // Modo FOLLOW (PC B): la sesion Link ya trae el tempo del master
-                // (PC A). No recalcular; solo mostrar el tempo de la sesion.
+                // Modo FOLLOW (PC B): la sesion Link ya trae el tempo y el
+                // transporte del master (PC A), aqui no se recalcula nada;
+                // el resto del MIDI (notas, VU) SI se loguea igual que en el
+                // maestro, con el mismo tope de 1 linea/segundo.
                 if self.follow {
                     if key.as_int() == 0x32 && vel == 100 {
                         let bpm = {
@@ -139,6 +141,23 @@ impl LinkAdapter {
                             info!(stamp = %stamp, funcion = "beat", "Setting beat");
                         } else {
                             debug!(stamp = %stamp, funcion = "beat", "Setting beat");
+                        }
+                    } else if !matches!(key.as_int(), 0x30 | 0x32 | 0x34 | 0x36 | 0x37 | 0x38) {
+                        // Notas y VU: SI se loguean en follow. (Antes este
+                        // bloque salia con un `return Ok(())` ciego y el log
+                        // `b` del follower no mostraba ni una nota; el tempo
+                        // y el transporte ya los trae la sesion Link.)
+                        let k = key.as_int();
+                        if (0x40..=0x6C).contains(&k) {
+                            if self.allow_info("vu", force) {
+                                info!(key = k, vel = vel.as_int(), funcion = "vu", "VU");
+                            } else {
+                                debug!(key = k, vel = vel.as_int(), funcion = "vu", "VU");
+                            }
+                        } else if self.allow_info("note", force) {
+                            info!(key = k, vel = vel.as_int(), funcion = "note", "Nota");
+                        } else {
+                            debug!(key = k, vel = vel.as_int(), funcion = "note", "Nota");
                         }
                     }
                     return Ok(());

@@ -237,6 +237,66 @@ try:
         f"udp={len(datagrams)}",
     )
 
+    # --- follower (modo --follow): las notas tienen que loguearse ---------
+    # Regresion: antes el `if self.follow { … return }` descartaba todo
+    # NoteOn y el log `b` no mostraba ni notas ni VU.
+    print("== follower (--follow) loguea notas ==")
+    LOG_F = Path("/tmp/rana_e2e_follow.log")
+    LOG_F.write_text("")
+    env_f = dict(os.environ, RUST_LOG="midilink=info")
+    env_f.pop("RANAFM_UDP_TARGETS", None)
+    proc_f = subprocess.Popen(
+        [str(BIN), "--name", "TestFollower", "--follow", "--ctl-port", "0"],
+        cwd=REPO,
+        stdout=open(LOG_F, "ab", buffering=0),
+        stderr=subprocess.STDOUT,
+        env=env_f,
+        start_new_session=True,
+    )
+    try:
+        time.sleep(1.5)
+        try:
+            import mido
+        except ImportError:
+            print("  --  mido no disponible: se omite el test de follower")
+            mido = None
+        if mido:
+            names = mido.get_output_names()
+            p_in = next((n for n in names if "MIDILink input:TestFollower" in n), None)
+            check("puerto de entrada del follower visible", p_in is not None, str(names))
+            if p_in:
+                with mido.open_output(p_in) as o:
+                    o.send(mido.Message("note_on", note=40, velocity=100))  # nota
+                    time.sleep(0.2)
+                    o.send(mido.Message("note_on", note=70, velocity=90))  # rango VU
+                    time.sleep(0.2)
+                    # tecla 0x34 = BPM del mapping: en follow NO se recalcula
+                    o.send(mido.Message("note_on", note=0x34, velocity=77))
+                    time.sleep(1.3)  # deja pasar el tope de 1 linea/seg
+                ftxt = LOG_F.read_text(errors="replace")
+                check(
+                    "follower loguea nota (funcion=note)",
+                    'funcion="note"' in ftxt,
+                    ftxt[-400:],
+                )
+                check(
+                    "follower loguea VU (funcion=vu)",
+                    'funcion="vu"' in ftxt,
+                    ftxt[-400:],
+                )
+                # log_bpm (recalculo) lleva `src=`; el watcher de Link no.
+                check(
+                    "follower no recalcula tempo (sin src=)",
+                    "src=" not in ftxt,
+                    ftxt[-400:],
+                )
+    finally:
+        proc_f.terminate()
+        try:
+            proc_f.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc_f.kill()
+
     # --- entrada MIDI (fuente mixxx): INFO con tope de 1 linea/segundo ----
     r = cmd("SOURCE mixxx")
     check("SOURCE mixxx -> OK", r.startswith("OK "), r)
